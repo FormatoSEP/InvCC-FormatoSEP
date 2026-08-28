@@ -1,0 +1,8 @@
+= InvCC-FormatoSEP
+
+Research repository comparing deterministic and AI-based methods for verifying the structure and typographic formatting of University of Costa Rica final graduation projects.
+
+== Resources
+
+* https://docs.google.com/spreadsheets/d/1XZqCQTOZU-ExGWo6d6meIwGrrakKiRfY13OE19MfJDg/edit?usp=sharing[Bibliography]
+* Presentation PDF: _Coming soon._
