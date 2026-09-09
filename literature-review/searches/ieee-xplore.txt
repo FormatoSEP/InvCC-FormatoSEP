@@ -1,0 +1,86 @@
+(
+  "academic document"
+  OR "academic documents"
+  OR "scientific document"
+  OR "scientific documents"
+  OR thesis
+  OR theses
+  OR dissertation*
+  OR ETD*
+  OR "academic paper"
+  OR "academic papers"
+  OR "final qualifying paper"
+  OR "final qualifying papers"
+  OR "scientific paper"
+  OR "scientific papers"
+  OR "research paper"
+  OR "research papers"
+)
+AND
+(
+  "document layout"
+  OR "layout analysis"
+  OR "layout inspection"
+  OR "layout aware"
+  OR "layout error"
+  OR "layout errors"
+  OR "document structure"
+  OR "document understanding"
+  OR "PDF layout"
+  OR "document format"
+  OR "document formats"
+  OR "document formatting"
+  OR "paper format"
+  OR "paper formats"
+  OR "paper formatting"
+  OR "formatting compliance"
+  OR "format checking"
+  OR "compliance checking"
+  OR "document verification"
+)
+AND
+(
+  verification
+  OR validation
+  OR compliance
+  OR checking
+  OR detection
+  OR inspection
+  OR conform*
+  OR "standard control"
+)
+AND
+(
+  "rule-based"
+  OR deterministic
+  OR "computer vision"
+  OR "natural language processing"
+  OR NLP
+  OR tokenization
+  OR stemming
+  OR "machine learning"
+  OR "deep learning"
+  OR "large language model"
+  OR "large language models"
+  OR "vision-language model"
+  OR "vision-language models"
+  OR "artificial intelligence"
+  OR "document intelligence"
+  OR automat*
+)
+AND
+(
+  experiment*
+  OR evaluat*
+  OR compar*
+  OR benchmark*
+  OR accuracy
+  OR precision
+  OR recall
+  OR performance
+  OR "F1 score"
+  OR "F1 scores"
+  OR "F-measure"
+  OR "error analysis"
+  OR efficiency
+)
