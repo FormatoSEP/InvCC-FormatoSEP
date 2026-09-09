@@ -6,3 +6,19 @@ Research repository comparing deterministic and AI-based methods for verifying t
 
 * https://docs.google.com/spreadsheets/d/1XZqCQTOZU-ExGWo6d6meIwGrrakKiRfY13OE19MfJDg/edit?usp=sharing[Bibliography]
 * Presentation PDF: _Coming soon._
+
+== Literature-review searches
+
+Search queries are stored in `literature-review/searches/`. Database-specific versions are maintained separately because their syntax may differ.
+
+General query structure:
+
+*DOCUMENT DOMAIN* +
+AND +
+*ASPECT OR PROBLEM* +
+AND +
+*VERIFICATION TASK* +
+AND +
+*COMPUTATIONAL APPROACH* +
+AND +
+*EXPERIMENTAL EVIDENCE*
