@@ -1,3 +1,13 @@
+= IEEE Xplore Search
+
+== Search scope
+
+IEEE Xplore Basic Search (metadata).
+
+== Query
+
+[source,text]
+----
 (
   "academic document"
   OR "academic documents"
@@ -84,3 +94,9 @@ AND
   OR "error analysis"
   OR efficiency
 )
+----
+
+== Results
+
+* Date: 2026-09-08
+* Results: 45

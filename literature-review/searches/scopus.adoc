@@ -1,3 +1,13 @@
+= Scopus Search
+
+== Search scope
+
+`TITLE-ABS-KEY`.
+
+== Query
+
+[source,text]
+----
 (
   "academic document*"
   OR "scientific document*"
@@ -70,3 +80,9 @@ AND
   OR "error analysis"
   OR efficiency
 )
+----
+
+== Results
+
+* Date: 2026-09-08
+* Results: 45
