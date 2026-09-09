@@ -44,6 +44,25 @@ AND
   OR "error analysis"
   OR efficiency
 )
+AND
+(
+  "rule-based"
+  OR deterministic
+  OR "computer vision"
+  OR "natural language processing"
+  OR NLP
+  OR tokenization
+  OR stemming
+  OR "machine learning"
+  OR "deep learning"
+  OR "large language model"
+  OR "large language models"
+  OR "vision-language model"
+  OR "vision-language models"
+  OR "artificial intelligence"
+  OR "document intelligence"
+  OR automat*
+)
 ----
 
 === Anywhere
@@ -82,28 +101,9 @@ AND
   OR conform*
   OR "standard control"
 )
-AND
-(
-  "rule-based"
-  OR deterministic
-  OR "computer vision"
-  OR "natural language processing"
-  OR NLP
-  OR tokenization
-  OR stemming
-  OR "machine learning"
-  OR "deep learning"
-  OR "large language model"
-  OR "large language models"
-  OR "vision-language model"
-  OR "vision-language models"
-  OR "artificial intelligence"
-  OR "document intelligence"
-  OR automat*
-)
 ----
 
 == Results
 
-* Date: 2026-09-08
-* Results: 75
+* Date: 2026-09-09
+* Results: 40
