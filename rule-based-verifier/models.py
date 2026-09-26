@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -23,13 +23,21 @@ class Page:
 
 
 @dataclass
+class OutlineEntry:
+    level: int
+    title: str
+    page_number: int
+
+
+@dataclass
 class Document:
     pages: list[Page]
+    outline: list[OutlineEntry] = field(default_factory=list)
 
 
 @dataclass
 class Violation:
-    page_number: int
+    page_number: int | None
     rule: str
     message: str
 

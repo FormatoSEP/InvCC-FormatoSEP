@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pymupdf
 
-from models import Document, Page, TextBlock, TextLine
+from models import Document, OutlineEntry, Page, TextBlock, TextLine
 
 
 def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
@@ -37,6 +37,16 @@ def extract_document(pdf_path: str | Path) -> Document:
     pages: list[Page] = []
 
     with pymupdf.open(pdf_path) as pdf:
+        outline = [
+            OutlineEntry(
+                level=item[0],
+                title=item[1],
+                page_number=item[2],
+            )
+            for item in pdf.get_toc()
+            if item[2] > 0
+        ]
+
         for page_number, pdf_page in enumerate(pdf, start=1):
             pages.append(
                 Page(
@@ -47,4 +57,4 @@ def extract_document(pdf_path: str | Path) -> Document:
                 )
             )
 
-    return Document(pages=pages)
+    return Document(pages=pages, outline=outline)

@@ -21,13 +21,17 @@ page_size:
     width: 0.6
     height: 1.7
 
+document_structure:
+  main_content_markers:
+    - '^introducción$'
+    - '^capítulo\s+1(?:[.:].*)?$'
+
 # "Las páginas de la presentación llevarán números romanos, en minúscula, colocados en el centro y a
 # dos centímetros por lo menos del borde inferior de la hoja. La página de título no llevará número, pero
 # se contará como la página 1. Para el resto de la tesis, se emplearán números
 # árabigos y se situarán en el ángulo superior derecho, a dos centímetros por lo menos de ambos bordes."
 page_numbering:
   unit: cm
-  main_content_start_page: 9
   title_page:
     physical_page: 1
     visible_number: false

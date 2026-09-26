@@ -19,9 +19,13 @@ def main() -> None:
         return
 
     for violation in result.violations:
+        location = (
+            f"Page {violation.page_number}"
+            if violation.page_number is not None
+            else "Document"
+        )
         print(
-            f"- Page {violation.page_number} "
-            f"[{violation.rule}]: {violation.message}"
+            f"- {location} [{violation.rule}]: {violation.message}"
         )
 
 

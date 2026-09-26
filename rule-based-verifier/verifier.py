@@ -4,6 +4,7 @@ from margin_verifier import verify_margins
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import verify_page_numbering
 from page_size_verifier import verify_page_size
+from structure_detector import detect_main_content_start
 
 
 def verify_document(
@@ -21,9 +22,31 @@ def verify_document(
         result = verify_page_size(document, page_size_rule)
         violations.extend(result.violations)
 
+    structure_rule = rules.get("document_structure")
+    boundary = None
+    if structure_rule is not None:
+        boundary = detect_main_content_start(document, structure_rule)
+        if boundary.status != "detected":
+            violations.append(
+                Violation(None, "document_structure", boundary.message)
+            )
+
     page_numbering_rule = rules.get("page_numbering")
     if page_numbering_rule is not None:
-        result = verify_page_numbering(document, page_numbering_rule)
-        violations.extend(result.violations)
+        if boundary is None:
+            violations.append(
+                Violation(
+                    None,
+                    "document_structure",
+                    "Page numbering requires a document-structure rule",
+                )
+            )
+        elif boundary.status == "detected":
+            result = verify_page_numbering(
+                document,
+                page_numbering_rule,
+                boundary.page_number,
+            )
+            violations.extend(result.violations)
 
     return VerificationResult(violations=violations)

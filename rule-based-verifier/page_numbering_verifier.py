@@ -184,11 +184,13 @@ def verify_main_position(
 
 
 def verify_page_numbering(
-    document: Document, rule: dict[str, Any]
+    document: Document,
+    rule: dict[str, Any],
+    main_content_start_page: int,
 ) -> VerificationResult:
     violations: list[Violation] = []
     title_page = int(rule["title_page"]["physical_page"])
-    main_start = int(rule["main_content_start_page"])
+    main_start = main_content_start_page
 
     for page in document.pages:
         if page.number == title_page:
