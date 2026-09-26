@@ -1,6 +1,9 @@
 # macOS metadata
 .DS_Store
 
+# PDF files
+*.pdf
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
