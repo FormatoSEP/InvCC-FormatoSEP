@@ -11,3 +11,12 @@ margin:
   bottom:
     min: 2.5
     max: 3.0
+
+# "El tamaño de la hoja será de 21 x 28 cm."
+page_size:
+  unit: cm
+  width: 21.0
+  height: 28.0
+  tolerance: # Standard sizes: US Letter 21.59 × 27.94 cm, A4 21.0 × 29.7 cm. The tolerance allows both sizes.
+    width: 0.6
+    height: 1.7
