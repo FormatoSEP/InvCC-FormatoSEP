@@ -2,7 +2,35 @@ from pathlib import Path
 
 import pymupdf
 
-from models import Document, Page, TextBlock
+from models import Document, Page, TextBlock, TextLine
+
+
+def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
+    text_blocks: list[TextBlock] = []
+
+    for raw_block in pdf_page.get_text("dict")["blocks"]:
+        if raw_block["type"] != 0:
+            continue
+
+        lines = [
+            TextLine(
+                text="".join(span["text"] for span in raw_line["spans"]),
+                bounding_box=tuple(raw_line["bbox"]),
+            )
+            for raw_line in raw_block["lines"]
+            if any(span["text"].strip() for span in raw_line["spans"])
+        ]
+
+        if lines:
+            text_blocks.append(
+                TextBlock(
+                    text="\n".join(line.text for line in lines),
+                    bounding_box=tuple(raw_block["bbox"]),
+                    lines=lines,
+                )
+            )
+
+    return text_blocks
 
 
 def extract_document(pdf_path: str | Path) -> Document:
@@ -10,22 +38,12 @@ def extract_document(pdf_path: str | Path) -> Document:
 
     with pymupdf.open(pdf_path) as pdf:
         for page_number, pdf_page in enumerate(pdf, start=1):
-            # Each tuple starts with x0, y0, x1, y1, and the block's text.
-            text_blocks = [
-                TextBlock(
-                    text=block[4],
-                    bounding_box=(block[0], block[1], block[2], block[3]),
-                )
-                for block in pdf_page.get_text("blocks")
-                if block[4].strip()
-            ]
-
             pages.append(
                 Page(
                     number=page_number,
                     width=pdf_page.rect.width,
                     height=pdf_page.rect.height,
-                    text_blocks=text_blocks,
+                    text_blocks=extract_text_blocks(pdf_page),
                 )
             )
 
