@@ -20,3 +20,25 @@ page_size:
   tolerance: # Standard sizes: US Letter 21.59 × 27.94 cm, A4 21.0 × 29.7 cm. The tolerance allows both sizes.
     width: 0.6
     height: 1.7
+
+# "Las páginas de la presentación llevarán números romanos, en minúscula, colocados en el centro y a
+# dos centímetros por lo menos del borde inferior de la hoja. La página de título no llevará número, pero
+# se contará como la página 1. Para el resto de la tesis, se emplearán números
+# árabigos y se situarán en el ángulo superior derecho, a dos centímetros por lo menos de ambos bordes."
+page_numbering:
+  unit: cm
+  main_content_start_page: 9
+  title_page:
+    physical_page: 1
+    visible_number: false
+    counts_as: 1
+  preliminary_pages:
+    style: lower_roman
+    position: bottom_center
+    minimum_bottom_distance: 2.0
+  main_content:
+    style: arabic
+    first_number: 1
+    position: top_right
+    minimum_top_distance: 2.0
+    minimum_right_distance: 2.0

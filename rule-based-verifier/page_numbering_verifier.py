@@ -1,0 +1,230 @@
+import re
+from typing import Any
+
+from models import Document, Page, TextLine, VerificationResult, Violation
+
+POINTS_PER_CM = 72 / 2.54
+CENTER_TOLERANCE_CM = 0.5
+PAGE_EDGE_REGION_RATIO = 0.25
+
+
+def points_to_cm(points: float) -> float:
+    return points / POINTS_PER_CM
+
+
+def to_roman(number: int) -> str:
+    values = (
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    )
+    result = ""
+
+    for value, numeral in values:
+        while number >= value:
+            result += numeral
+            number -= value
+
+    return result
+
+
+def is_number_text(text: str) -> bool:
+    text = text.strip()
+    return bool(
+        re.fullmatch(r"\d+", text)
+        or re.fullmatch(r"[ivxlcdm]+", text, re.IGNORECASE)
+    )
+
+
+def find_number_candidates(page: Page) -> list[TextLine]:
+    candidates: list[TextLine] = []
+
+    for block in page.text_blocks:
+        for line in block.lines:
+            _, y0, _, y1 = line.bounding_box
+            is_near_top = y0 <= page.height * PAGE_EDGE_REGION_RATIO
+            is_near_bottom = y1 >= page.height * (1 - PAGE_EDGE_REGION_RATIO)
+
+            if is_number_text(line.text) and (is_near_top or is_near_bottom):
+                candidates.append(line)
+
+    return candidates
+
+
+def select_candidate(
+    page: Page,
+    expected: str,
+    violations: list[Violation],
+) -> TextLine | None:
+    candidates = find_number_candidates(page)
+
+    if not candidates:
+        violations.append(
+            Violation(page.number, "page_numbering", "Page number is missing")
+        )
+        return None
+
+    if len(candidates) > 1:
+        values = ", ".join(repr(line.text.strip()) for line in candidates)
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Multiple page-number candidates found: {values}",
+            )
+        )
+
+    candidate = next(
+        (line for line in candidates if line.text.strip() == expected),
+        candidates[0],
+    )
+    actual = candidate.text.strip()
+
+    if actual != expected:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Page number is {actual!r}; expected {expected!r}",
+            )
+        )
+
+    return candidate
+
+
+def verify_preliminary_position(
+    page: Page,
+    number: TextLine,
+    rule: dict[str, Any],
+    violations: list[Violation],
+) -> None:
+    x0, _, x1, y1 = number.bounding_box
+    number_center = (x0 + x1) / 2
+    center_difference = points_to_cm(abs(number_center - page.width / 2))
+    bottom_distance = points_to_cm(page.height - y1)
+    is_in_bottom_region = y1 >= page.height * (1 - PAGE_EDGE_REGION_RATIO)
+
+    if (
+        round(center_difference, 2) > CENTER_TOLERANCE_CM
+        or not is_in_bottom_region
+    ):
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                "Roman page number is not centered in the bottom region",
+            )
+        )
+
+    minimum = float(rule["minimum_bottom_distance"])
+    if bottom_distance < minimum:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Page number is {bottom_distance:.2f} cm from the bottom; minimum is {minimum:.2f} cm",
+            )
+        )
+
+
+def verify_main_position(
+    page: Page,
+    number: TextLine,
+    rule: dict[str, Any],
+    violations: list[Violation],
+) -> None:
+    x0, y0, x1, y1 = number.bounding_box
+    number_center_x = (x0 + x1) / 2
+    number_center_y = (y0 + y1) / 2
+    top_distance = points_to_cm(y0)
+    right_distance = points_to_cm(page.width - x1)
+    is_in_top_right = (
+        number_center_x >= page.width * (1 - PAGE_EDGE_REGION_RATIO)
+        and number_center_y <= page.height * PAGE_EDGE_REGION_RATIO
+    )
+
+    if not is_in_top_right:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                "Arabic page number is not in the top-right region",
+            )
+        )
+
+    minimum_top = float(rule["minimum_top_distance"])
+    if top_distance < minimum_top:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Page number is {top_distance:.2f} cm from the top; minimum is {minimum_top:.2f} cm",
+            )
+        )
+
+    minimum_right = float(rule["minimum_right_distance"])
+    if right_distance < minimum_right:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Page number is {right_distance:.2f} cm from the right; minimum is {minimum_right:.2f} cm",
+            )
+        )
+
+
+def verify_page_numbering(
+    document: Document, rule: dict[str, Any]
+) -> VerificationResult:
+    violations: list[Violation] = []
+    title_page = int(rule["title_page"]["physical_page"])
+    main_start = int(rule["main_content_start_page"])
+
+    for page in document.pages:
+        if page.number == title_page:
+            visible_title_numbers = [
+                line
+                for line in find_number_candidates(page)
+                if line.text.strip().lower() in {"i", "1"}
+            ]
+            if visible_title_numbers:
+                violations.append(
+                    Violation(
+                        page.number,
+                        "page_numbering",
+                        "Title page must not display its page number",
+                    )
+                )
+            continue
+
+        if page.number < main_start:
+            expected = to_roman(page.number)
+            number = select_candidate(page, expected, violations)
+            if number is not None:
+                verify_preliminary_position(
+                    page, number, rule["preliminary_pages"], violations
+                )
+            continue
+
+        expected_number = (
+            int(rule["main_content"]["first_number"])
+            + page.number
+            - main_start
+        )
+        number = select_candidate(page, str(expected_number), violations)
+        if number is not None:
+            verify_main_position(
+                page, number, rule["main_content"], violations
+            )
+
+    return VerificationResult(violations=violations)
