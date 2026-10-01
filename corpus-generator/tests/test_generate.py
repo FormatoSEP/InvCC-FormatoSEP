@@ -1,5 +1,5 @@
-import argparse
 import csv
+from dataclasses import replace
 from pathlib import Path
 import sys
 import tempfile
@@ -9,12 +9,17 @@ from unittest.mock import patch
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
+import assets
+import corpus
+from configuration import GenerationConfig
 import generate
 import ground_truth
+import latex_renderer
+import specification
 
 
-def args_for_tests() -> argparse.Namespace:
-    return argparse.Namespace(
+def config_for_tests() -> GenerationConfig:
+    return GenerationConfig(
         seed=42,
         year=2026,
         min_chapters=2,
@@ -35,27 +40,33 @@ def args_for_tests() -> argparse.Namespace:
 
 class GeneratorTests(unittest.TestCase):
     def test_local_seed_is_stable_and_index_specific(self) -> None:
-        self.assertEqual(generate.local_seed(42, 7), generate.local_seed(42, 7))
-        self.assertNotEqual(generate.local_seed(42, 7), generate.local_seed(42, 8))
+        self.assertEqual(
+            specification.local_seed(42, 7), specification.local_seed(42, 7)
+        )
+        self.assertNotEqual(
+            specification.local_seed(42, 7), specification.local_seed(42, 8)
+        )
 
     def test_spec_is_reproducible_and_within_ranges(self) -> None:
-        args = args_for_tests()
-        first = generate.generate_spec(args, 7)
-        second = generate.generate_spec(args, 7)
+        config = config_for_tests()
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        first = specification.generate_spec(config, 7, rules)
+        second = specification.generate_spec(config, 7, rules)
         self.assertEqual(first, second)
-        self.assertGreaterEqual(first["chapter_count"], args.min_chapters)
-        self.assertLessEqual(first["chapter_count"], args.max_chapters)
-        self.assertGreaterEqual(first["figure_count"], args.min_figures)
-        self.assertLessEqual(first["figure_count"], args.max_figures)
+        self.assertGreaterEqual(first["chapter_count"], config.min_chapters)
+        self.assertLessEqual(first["chapter_count"], config.max_chapters)
+        self.assertGreaterEqual(first["figure_count"], config.min_figures)
+        self.assertLessEqual(first["figure_count"], config.max_figures)
         self.assertEqual(first["labels"], {"margin": 0, "page_numbering": 0})
         self.assertEqual(first["mutations"], [])
         self.assertEqual(first["layout"]["margins"]["inner_cm"], 3.5)
         self.assertEqual(first["layout"]["margins"]["outer_cm"], 2.75)
 
     def test_template_renders_without_unresolved_markers(self) -> None:
-        spec = generate.generate_spec(args_for_tests(), 3)
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        spec = specification.generate_spec(config_for_tests(), 3, rules)
         template = generate.DEFAULT_TEMPLATE.read_text(encoding="utf-8")
-        rendered = generate.render_thesis(template, spec)
+        rendered = latex_renderer.render_thesis(template, spec)
         self.assertNotIn("@@", rendered)
         self.assertIn(r"\tableofcontents", rendered)
         self.assertIn(r"thesis\_0003", rendered)
@@ -71,9 +82,9 @@ class GeneratorTests(unittest.TestCase):
         }
         for mutation_id, rule in expected_rule.items():
             with self.subTest(mutation_id=mutation_id):
-                args = args_for_tests()
-                args.mutation_id = mutation_id
-                spec = generate.generate_spec(args, 5)
+                config = replace(config_for_tests(), mutation_id=mutation_id)
+                rules = corpus.load_rules(generate.DEFAULT_RULES)
+                spec = specification.generate_spec(config, 5, rules)
                 self.assertEqual(
                     [mutation["id"] for mutation in spec["mutations"]],
                     [mutation_id],
@@ -85,18 +96,22 @@ class GeneratorTests(unittest.TestCase):
                 self.assertEqual(spec["labels"][other_rule], 0)
 
     def test_mutation_selection_does_not_change_document_content(self) -> None:
-        valid_args = args_for_tests()
-        mutated_args = args_for_tests()
-        mutated_args.mutation_id = "numbering.main.wrong_position"
-        valid = generate.generate_spec(valid_args, 9)
-        mutated = generate.generate_spec(mutated_args, 9)
+        valid_config = config_for_tests()
+        mutated_config = replace(
+            config_for_tests(), mutation_id="numbering.main.wrong_position"
+        )
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        valid = specification.generate_spec(valid_config, 9, rules)
+        mutated = specification.generate_spec(mutated_config, 9, rules)
         for key in ("chapters", "figures", "tables", "content_seed"):
             self.assertEqual(valid[key], mutated[key])
 
     def test_ground_truth_row_uses_one_for_a_broken_rule(self) -> None:
-        args = args_for_tests()
-        args.mutation_id = "margin.inner.too_small"
-        spec = generate.generate_spec(args, 2)
+        config = replace(
+            config_for_tests(), mutation_id="margin.inner.too_small"
+        )
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        spec = specification.generate_spec(config, 2, rules)
         row = ground_truth.row_from_metadata(spec)
         self.assertEqual(row["violates_margin"], 1)
         self.assertEqual(row["violates_page_numbering"], 0)
@@ -139,8 +154,8 @@ class GeneratorTests(unittest.TestCase):
                     str(output_dir),
                 ]
             )
-            with patch.object(generate, "compile_thesis", side_effect=fake_compile):
-                self.assertEqual(generate.generate_corpus(args), 0)
+            with patch.object(corpus, "compile_thesis", side_effect=fake_compile):
+                self.assertEqual(corpus.generate_corpus(args), 0)
 
             self.assertEqual(
                 {path.name for path in output_dir.iterdir()},
@@ -161,8 +176,8 @@ class GeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             first = Path(directory) / "first.png"
             second = Path(directory) / "second.png"
-            generate.write_synthetic_png(first, 123)
-            generate.write_synthetic_png(second, 123)
+            assets.write_synthetic_png(first, 123)
+            assets.write_synthetic_png(second, 123)
             self.assertEqual(first.read_bytes(), second.read_bytes())
             self.assertTrue(first.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 

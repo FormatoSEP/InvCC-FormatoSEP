@@ -19,6 +19,20 @@ source .venv/bin/activate
 No `pip install` step is required. The LaTeX commands `latexmk` and
 `pdflatex` must still be available on the system `PATH`.
 
+== Architecture
+
+The generator is split by responsibility:
+
+* `generate.py`: command-line interface and argument validation.
+* `configuration.py`: typed generation configuration.
+* `corpus.py`: corpus orchestration and flat output management.
+* `specification.py`: deterministic content and layout specification.
+* `latex_renderer.py`: LaTeX rendering.
+* `assets.py`: deterministic synthetic PNG generation.
+* `compiler.py`: `latexmk` execution and PDF delivery.
+* `mutations.py`: controlled rule violations.
+* `ground_truth.py`: ground-truth CSV serialization.
+
 == Usage
 
 Generate a small corpus:
