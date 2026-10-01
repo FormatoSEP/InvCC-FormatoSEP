@@ -2,6 +2,7 @@
 /output/
 
 # Python caches
+.venv/
 __pycache__/
 *.py[cod]
 

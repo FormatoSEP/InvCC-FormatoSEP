@@ -1,8 +1,10 @@
 import argparse
+import csv
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -95,12 +97,65 @@ class GeneratorTests(unittest.TestCase):
         args = args_for_tests()
         args.mutation_id = "margin.inner.too_small"
         spec = generate.generate_spec(args, 2)
-        spec["compile"]["status"] = "success"
         row = ground_truth.row_from_metadata(spec)
-        self.assertEqual(row["has_any_violation"], 1)
         self.assertEqual(row["violates_margin"], 1)
         self.assertEqual(row["violates_page_numbering"], 0)
-        self.assertEqual(row["mutation_ids"], "margin.inner.too_small")
+        self.assertEqual(row["violation_ids"], "margin.inner.too_small")
+        self.assertEqual(tuple(row), ground_truth.CSV_FIELDS)
+
+    def test_corpus_output_is_flat_and_contains_only_pdfs_and_csv(self) -> None:
+        def fake_compile(document_dir: Path, output_pdf: Path) -> tuple[bool, str]:
+            self.assertTrue((document_dir / "thesis.tex").is_file())
+            output_pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+            return True, ""
+
+        with tempfile.TemporaryDirectory() as directory:
+            output_dir = Path(directory) / "corpus"
+            args = generate.build_parser().parse_args(
+                [
+                    "--count",
+                    "2",
+                    "--min-chapters",
+                    "1",
+                    "--max-chapters",
+                    "1",
+                    "--min-sections",
+                    "1",
+                    "--max-sections",
+                    "1",
+                    "--min-paragraphs",
+                    "1",
+                    "--max-paragraphs",
+                    "1",
+                    "--min-figures",
+                    "0",
+                    "--max-figures",
+                    "0",
+                    "--min-tables",
+                    "0",
+                    "--max-tables",
+                    "0",
+                    "--output-dir",
+                    str(output_dir),
+                ]
+            )
+            with patch.object(generate, "compile_thesis", side_effect=fake_compile):
+                self.assertEqual(generate.generate_corpus(args), 0)
+
+            self.assertEqual(
+                {path.name for path in output_dir.iterdir()},
+                {"ground_truth.csv", "thesis_0001.pdf", "thesis_0002.pdf"},
+            )
+            self.assertFalse(any(path.is_dir() for path in output_dir.iterdir()))
+            with (output_dir / "ground_truth.csv").open(
+                encoding="utf-8", newline=""
+            ) as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(tuple(rows[0]), ground_truth.CSV_FIELDS)
+            self.assertEqual(
+                [row["document_id"] for row in rows],
+                ["thesis_0001", "thesis_0002"],
+            )
 
     def test_png_is_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

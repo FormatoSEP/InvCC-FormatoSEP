@@ -14,13 +14,12 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 from ground_truth import (
-    SCHEMA_VERSION as GROUND_TRUTH_SCHEMA_VERSION,
     row_from_metadata,
     write_csv as write_ground_truth_csv,
-    write_details as write_ground_truth_details,
 )
 from mutations import (
     MUTATION_IDS,
@@ -32,7 +31,6 @@ from mutations import (
 
 
 GENERATOR_VERSION = 2
-MUTATION_CATALOG_VERSION = 1
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = PROJECT_ROOT / "synthetic_template" / "thesis_template.tex"
 DEFAULT_RULES = PROJECT_ROOT / "rules.json"
@@ -249,7 +247,6 @@ def generate_spec(
         "layout": layout,
         "mutations": mutations,
         "labels": labels_for(mutations),
-        "compile": {"status": "pending", "engine": "latexmk"},
     }
 
 
@@ -522,14 +519,7 @@ def write_synthetic_png(
     path.write_bytes(png)
 
 
-def write_json(path: Path, data: dict) -> None:
-    path.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-
-
-def compile_thesis(document_dir: Path) -> tuple[bool, str]:
+def compile_thesis(document_dir: Path, output_pdf: Path) -> tuple[bool, str]:
     build_dir = document_dir / ".build"
     build_dir.mkdir(exist_ok=True)
     environment = os.environ.copy()
@@ -561,30 +551,11 @@ def compile_thesis(document_dir: Path) -> tuple[bool, str]:
         check=False,
     )
     log = completed.stdout
-    (document_dir / "compile.log").write_text(log, encoding="utf-8")
     built_pdf = build_dir / "thesis.pdf"
     if completed.returncode == 0 and built_pdf.exists():
-        shutil.copyfile(built_pdf, document_dir / "thesis.pdf")
-        shutil.rmtree(build_dir)
+        shutil.copyfile(built_pdf, output_pdf)
         return True, log
     return False, log
-
-
-def summary_from_metadata(metadata: dict) -> dict:
-    return {
-        "id": metadata["id"],
-        "corpus_index": metadata["corpus_index"],
-        "seed": metadata["seed"],
-        "chapters": metadata["chapter_count"],
-        "sections_per_chapter": metadata["sections_per_chapter"],
-        "paragraphs_per_section": metadata["paragraphs_per_section"],
-        "figures": metadata["figure_count"],
-        "tables": metadata["table_count"],
-        "labels": metadata["labels"],
-        "mutation_ids": [item["id"] for item in metadata["mutations"]],
-        "compile_status": metadata["compile"]["status"],
-        "metadata_file": f"{metadata['id']}/metadata.json",
-    }
 
 
 def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -686,91 +657,46 @@ def generate_corpus(args: argparse.Namespace) -> int:
     rules = load_rules(args.rules)
     indices = range(args.start_index, args.start_index + args.count)
     ground_truth_path = args.output_dir / "ground_truth.csv"
-    ground_truth_details_path = args.output_dir / "ground_truth_details.jsonl"
     ground_truth_rows: list[dict] = []
-    document_metadata: list[dict] = []
-    manifest = {
-        "generator_version": GENERATOR_VERSION,
-        "mutation_catalog_version": MUTATION_CATALOG_VERSION,
-        "ground_truth_schema_version": GROUND_TRUTH_SCHEMA_VERSION,
-        "status": "running",
-        "seed": args.seed,
-        "seed_derivation": (
-            "first 8 bytes of SHA-256('thesis:<global_seed>:<corpus_index>'), "
-            "interpreted as an unsigned big-endian integer"
-        ),
-        "count": args.count,
-        "start_index": args.start_index,
-        "parameters": {
-            "chapters": [args.min_chapters, args.max_chapters],
-            "sections_per_chapter": [args.min_sections, args.max_sections],
-            "paragraphs_per_section": [
-                args.min_paragraphs,
-                args.max_paragraphs,
-            ],
-            "figures": [args.min_figures, args.max_figures],
-            "tables": [args.min_tables, args.max_tables],
-            "year": args.year,
-            "profile": args.profile,
-            "valid_ratio": args.valid_ratio,
-            "forced_mutation": args.mutation_id,
-            "max_mutations_per_document": 1,
-        },
-        "ground_truth": {
-            "csv": ground_truth_path.name,
-            "details": ground_truth_details_path.name,
-            "semantics": "1 = rule violated; 0 = rule not violated",
-        },
-        "documents": [],
-        "failures": [],
-    }
-    manifest_path = args.output_dir / "manifest.json"
-    write_json(manifest_path, manifest)
     write_ground_truth_csv(ground_truth_path, ground_truth_rows)
-    write_ground_truth_details(ground_truth_details_path, document_metadata)
+    failures: list[str] = []
 
     for position, corpus_index in enumerate(indices, 1):
         spec = generate_spec(args, corpus_index, rules)
-        document_dir = args.output_dir / spec["id"]
-        figures_dir = document_dir / "figures"
-        figures_dir.mkdir(parents=True)
-
-        for figure in spec["figures"]:
-            write_synthetic_png(document_dir / figure["file"], figure["seed"])
-
-        (document_dir / "thesis.tex").write_text(
-            render_thesis(template, spec), encoding="utf-8"
-        )
-        metadata_path = document_dir / "metadata.json"
-        write_json(metadata_path, spec)
-
+        output_pdf = args.output_dir / f"{spec['id']}.pdf"
         print(f"[{position}/{args.count}] {spec['id']}: compiling...", flush=True)
-        success, _ = compile_thesis(document_dir)
-        spec["compile"]["status"] = "success" if success else "failed"
-        write_json(metadata_path, spec)
-        document_metadata.append(spec)
-        ground_truth_rows.append(row_from_metadata(spec))
-        write_ground_truth_csv(ground_truth_path, ground_truth_rows)
-        write_ground_truth_details(ground_truth_details_path, document_metadata)
-        manifest["documents"].append(summary_from_metadata(spec))
+        with tempfile.TemporaryDirectory(prefix=f"{spec['id']}-") as directory:
+            document_dir = Path(directory)
+            figures_dir = document_dir / "figures"
+            figures_dir.mkdir()
+
+            for figure in spec["figures"]:
+                write_synthetic_png(
+                    document_dir / figure["file"], figure["seed"]
+                )
+
+            (document_dir / "thesis.tex").write_text(
+                render_thesis(template, spec), encoding="utf-8"
+            )
+            success, log = compile_thesis(document_dir, output_pdf)
+
         if success:
+            ground_truth_rows.append(row_from_metadata(spec))
+            write_ground_truth_csv(ground_truth_path, ground_truth_rows)
             print(f"[{position}/{args.count}] {spec['id']}: OK", flush=True)
         else:
-            manifest["failures"].append(spec["id"])
+            failures.append(spec["id"])
+            log_tail = "\n".join(log.splitlines()[-20:])
             print(
-                f"[{position}/{args.count}] {spec['id']}: FAILED; "
-                f"see {document_dir / 'compile.log'}",
+                f"[{position}/{args.count}] {spec['id']}: FAILED\n{log_tail}",
                 file=sys.stderr,
                 flush=True,
             )
-        write_json(manifest_path, manifest)
 
-    manifest["status"] = "success" if not manifest["failures"] else "partial_failure"
-    write_json(manifest_path, manifest)
-    if manifest["failures"]:
+    if failures:
         print(
             "Corpus generation was not fully successful. Failed IDs: "
-            + ", ".join(manifest["failures"]),
+            + ", ".join(failures),
             file=sys.stderr,
         )
         return 1

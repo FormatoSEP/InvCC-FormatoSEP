@@ -6,6 +6,19 @@ controlled margin or page-numbering violation in selected documents. It
 requires Python 3 and a LaTeX installation that provides `latexmk` and
 `pdflatex`. It has no third-party Python dependencies.
 
+== Python environment
+
+Create and activate the local virtual environment:
+
+[source,shell]
+----
+python3 -m venv .venv
+source .venv/bin/activate
+----
+
+No `pip install` step is required. The LaTeX commands `latexmk` and
+`pdflatex` must still be available on the system `PATH`.
+
 == Usage
 
 Generate a small corpus:
@@ -29,10 +42,10 @@ python3 generate.py \
   --seed 42
 ----
 
-The default output directory is `output/corpus/`. Every thesis directory
-contains `thesis.tex`, `thesis.pdf`, `metadata.json`, `compile.log`, and a
-`figures/` directory. The corpus root contains `manifest.json`,
-`ground_truth.csv`, and `ground_truth_details.jsonl`.
+The default output directory is `output/corpus/`. It is flat and contains only
+one PDF per thesis (`thesis_0001.pdf`, `thesis_0002.pdf`, ...) and one
+`ground_truth.csv` file. LaTeX sources, figures, logs, and build products are
+created temporarily and are not retained in the corpus.
 
 == Controlled violations and ground truth
 
@@ -44,11 +57,11 @@ document contains one reproducibly selected violation:
 python3 generate.py --count 100 --seed 42 --profile mixed --valid-ratio 0.25
 ----
 
-`ground_truth.csv` has one row per document. The columns
-`violates_margin` and `violates_page_numbering` use `0` for a rule that is not
-broken and `1` for a broken rule. `mutation_ids` records the exact mutation.
-The JSON Lines detail file records its subrule, scope, expected value, and
-actual value.
+`ground_truth.csv` has one row per successfully generated PDF and exactly four
+columns: `document_id`, `violates_margin`, `violates_page_numbering`, and
+`violation_ids`. The ID maps directly to `<document_id>.pdf`; it is not a path.
+Violation columns use `0` for a rule that is not broken and `1` for a broken
+rule. `violation_ids` records the exact violations and is empty for valid PDFs.
 
 The initial mutation catalog contains:
 
@@ -86,8 +99,8 @@ python3 generate.py \
 ----
 
 The generator refuses to replace a non-empty output directory unless
-`--overwrite` is supplied. Compilation failures are reported, retained in the
-manifest, and return a nonzero exit status.
+`--overwrite` is supplied. Compilation failures are printed to standard error,
+omitted from the ground truth, and return a nonzero exit status.
 
 == Tests
 
