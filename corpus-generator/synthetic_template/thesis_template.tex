@@ -1,0 +1,163 @@
+% Generator template for valid synthetic theses.
+% Markers are replaced by generate.py; formatting remains explicit for future work.
+\documentclass[12pt,letterpaper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-lcroman]{babel}
+\usepackage{mathpazo}
+\usepackage{setspace}
+\usepackage[
+  left=3.5cm,
+  right=2.5cm,
+  top=3.5cm,
+  bottom=3.5cm
+]{geometry}
+
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14.5pt}
+\usepackage[
+  breaklinks=true,
+  linktoc=page,
+  pdfborder={0 0 0},
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+]{hyperref}
+
+\singlespacing
+\setlength{\emergencystretch}{2em}
+
+\titleformat{\chapter}[display]
+  {\normalfont\LARGE\bfseries\centering}
+  {\chaptertitlename\ \thechapter}
+  {20pt}
+  {\Huge}
+
+\pagestyle{plain}
+
+\begin{document}
+
+% Preliminary pages: lowercase Roman numerals centered in the footer.
+\pagenumbering{roman}
+
+\begin{titlepage}
+  \begin{center}
+    \MakeUppercase{\large Universidad de Ejemplo}\\
+    \MakeUppercase{\large Sistema de Estudios de Posgrado}\\
+
+    \vspace*{\stretch{0.9}}
+    {\LARGE\textsc{@@TITLE@@}\par}
+
+    \vspace*{\stretch{0.9}}
+    \parbox{6in}{\centering
+      \large Tesis sintética identificada como \texttt{@@THESIS_ID@@},
+      generada para estudiar la estructura de documentos académicos.\par
+    }
+
+    \vspace*{\stretch{0.9}}
+    {\Large\MakeUppercase{@@AUTHOR@@}\par}
+
+    \vspace*{\stretch{0.9}}
+    {\large Ciudad de Ejemplo, País de Ejemplo\\[1em]
+    @@YEAR@@\par}
+  \end{center}
+\end{titlepage}
+
+\setcounter{page}{2}
+
+\chapter*{Agradecimientos}
+\phantomsection
+\addcontentsline{toc}{section}{Agradecimientos}
+
+Texto breve y genérico de agradecimiento. Este contenido es sintético y no
+corresponde a ninguna persona ni investigación real.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{Hoja de Aprobación}
+\begin{center}
+  Esta tesis sintética fue aceptada como ejemplo de un documento académico.
+
+  \vspace{5em}
+  \rule{8cm}{0.4pt}\\
+  Persona directora de tesis
+
+  \vspace{5em}
+  \rule{8cm}{0.4pt}\\
+  Persona lectora
+
+  \vspace{5em}
+  \rule{8cm}{0.4pt}\\
+  Persona autora
+\end{center}
+
+\clearpage
+\phantomsection
+\tableofcontents
+\addcontentsline{toc}{section}{Índice General}
+
+\chapter*{Resumen}
+\phantomsection
+\addcontentsline{toc}{section}{Resumen}
+
+Este documento pertenece a un corpus sintético reproducible. Su contenido no
+presenta resultados de una investigación real; únicamente ejercita una
+estructura académica válida con capítulos, secciones, figuras y cuadros.
+
+\clearpage
+\phantomsection
+\listoftables
+\addcontentsline{toc}{section}{Índice de Cuadros}
+
+\clearpage
+\phantomsection
+\listoffigures
+\addcontentsline{toc}{section}{Índice de Figuras}
+
+\chapter*{Lista de Abreviaturas}
+\phantomsection
+\addcontentsline{toc}{section}{Lista de Abreviaturas}
+
+\begin{tabular}{ll}
+  PDF: & Formato de documento portátil.\\
+  TFG: & Trabajo final de graduación.\\
+\end{tabular}
+
+% Main content: Arabic numerals in the upper-right corner.
+\clearpage
+\pagenumbering{arabic}
+\fancyhf{}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[R]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+\pagestyle{fancy}
+
+@@BODY@@
+
+\appendix
+\chapter{Material complementario}
+
+Este apéndice demuestra la numeración alfabética disponible para material
+complementario. Su contenido también es completamente sintético.
+
+\clearpage
+\footnotesize
+\singlespacing
+\begin{thebibliography}{9}
+  \bibitem{referencia-sintetica}
+  Autor de Ejemplo,
+  \emph{Referencia sintética para validar una bibliografía},
+  Editorial de Ejemplo, 2026.
+\end{thebibliography}
+
+\end{document}

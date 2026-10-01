@@ -1,0 +1,54 @@
+= Synthetic thesis corpus generator
+
+This generator creates varied, valid, and reproducible synthetic theses. It
+requires Python 3 and a LaTeX installation that provides `latexmk` and
+`pdflatex`. It has no third-party Python dependencies.
+
+== Usage
+
+Generate a small corpus:
+
+[source,shell]
+----
+python3 generate.py --count 5 --seed 42
+----
+
+Configure the structural ranges explicitly:
+
+[source,shell]
+----
+python3 generate.py \
+  --count 100 \
+  --min-chapters 3 --max-chapters 8 \
+  --min-sections 2 --max-sections 5 \
+  --min-paragraphs 2 --max-paragraphs 8 \
+  --min-figures 0 --max-figures 10 \
+  --min-tables 0 --max-tables 10 \
+  --seed 42
+----
+
+The default output directory is `output/corpus/`. Every thesis directory
+contains `thesis.tex`, `thesis.pdf`, `metadata.json`, `compile.log`, and a
+`figures/` directory. The corpus root contains `manifest.json`.
+
+Each thesis seed is the unsigned integer represented by the first eight bytes
+of SHA-256 over `thesis:<global-seed>:<corpus-index>`. To regenerate a
+particular index in a separate directory, use:
+
+[source,shell]
+----
+python3 generate.py \
+  --count 1 --start-index 37 --seed 42 \
+  --output-dir output/thesis_0037
+----
+
+The generator refuses to replace a non-empty output directory unless
+`--overwrite` is supplied. Compilation failures are reported, retained in the
+manifest, and return a nonzero exit status.
+
+== Tests
+
+[source,shell]
+----
+python3 -m unittest discover -s tests -v
+----
