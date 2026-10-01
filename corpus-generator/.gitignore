@@ -1,2 +1,26 @@
 # Generated corpora
-/output/corpus/
+/output/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Local OS files
+.DS_Store
+
+# LaTeX build products
+.build/
+*.aux
+*.bbl
+*.blg
+*.dvi
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+/synthetic_template/*.pdf

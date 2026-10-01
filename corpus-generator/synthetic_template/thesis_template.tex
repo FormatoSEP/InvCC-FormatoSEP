@@ -1,4 +1,4 @@
-% Generator template for valid synthetic theses.
+% Generator template for valid and deliberately mutated synthetic theses.
 % Markers are replaced by generate.py; formatting remains explicit for future work.
 \documentclass[12pt,letterpaper]{report}
 
@@ -8,16 +8,15 @@
 \usepackage{mathpazo}
 \usepackage{setspace}
 \usepackage[
-  left=3.5cm,
-  right=2.5cm,
-  top=3.5cm,
-  bottom=3.5cm
+  left=@@MARGIN_INNER_CM@@cm,
+  right=@@MARGIN_OUTER_CM@@cm,
+  top=@@MARGIN_TOP_CM@@cm,
+  bottom=@@MARGIN_BOTTOM_CM@@cm
 ]{geometry}
 
 \usepackage{graphicx}
 \usepackage{titlesec}
-\usepackage{fancyhdr}
-\setlength{\headheight}{14.5pt}
+\usepackage{eso-pic}
 \usepackage[
   breaklinks=true,
   linktoc=page,
@@ -37,12 +36,49 @@
   {20pt}
   {\Huge}
 
-\pagestyle{plain}
+% Page numbers are anchored to physical page edges, independently of the body
+% margins. This keeps margin and page-number mutations isolated.
+\newif\ifsyntheticmaincontent
+\newif\ifsyntheticshowtitlepage
+\syntheticmaincontentfalse
+@@TITLE_PAGE_VISIBILITY@@
+
+\newcommand{\SyntheticPreliminaryPageNumber}{%
+  \AtPageLowerLeft{%
+    \put(
+      \LenToUnit{\dimexpr\paperwidth/2\relax},
+      \LenToUnit{@@PRELIMINARY_BOTTOM_DISTANCE_CM@@cm}
+    ){\makebox[0pt][c]{\normalfont\normalsize\thepage}}%
+  }%
+}
+
+\newcommand{\SyntheticMainPageNumber}{%
+@@MAIN_PAGE_NUMBER_PLACEMENT@@
+}
+
+\AddToShipoutPictureFG{%
+  \ifsyntheticmaincontent
+    \SyntheticMainPageNumber
+  \else
+    \ifnum\value{page}=1
+      \ifsyntheticshowtitlepage
+        \SyntheticPreliminaryPageNumber
+      \fi
+    \else
+      \SyntheticPreliminaryPageNumber
+    \fi
+  \fi
+}
+
+\makeatletter
+\let\ps@plain\ps@empty
+\makeatother
+\pagestyle{empty}
 
 \begin{document}
 
 % Preliminary pages: lowercase Roman numerals centered in the footer.
-\pagenumbering{roman}
+\pagenumbering{@@PRELIMINARY_NUMBERING_STYLE@@}
 
 \begin{titlepage}
   \begin{center}
@@ -129,18 +165,9 @@ estructura académica válida con capítulos, secciones, figuras y cuadros.
 
 % Main content: Arabic numerals in the upper-right corner.
 \clearpage
-\pagenumbering{arabic}
-\fancyhf{}
-\fancyhead[R]{\thepage}
-\renewcommand{\headrulewidth}{0pt}
-\renewcommand{\footrulewidth}{0pt}
-\fancypagestyle{plain}{%
-  \fancyhf{}
-  \fancyhead[R]{\thepage}
-  \renewcommand{\headrulewidth}{0pt}
-  \renewcommand{\footrulewidth}{0pt}
-}
-\pagestyle{fancy}
+\syntheticmaincontenttrue
+\pagenumbering{@@MAIN_NUMBERING_STYLE@@}
+\setcounter{page}{@@MAIN_FIRST_NUMBER@@}
 
 @@BODY@@
 

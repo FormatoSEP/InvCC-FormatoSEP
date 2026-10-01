@@ -1,6 +1,8 @@
 = Synthetic thesis corpus generator
 
-This generator creates varied, valid, and reproducible synthetic theses. It
+This generator creates varied and reproducible synthetic theses. By default,
+all documents follow the configured rules; the mixed profile introduces one
+controlled margin or page-numbering violation in selected documents. It
 requires Python 3 and a LaTeX installation that provides `latexmk` and
 `pdflatex`. It has no third-party Python dependencies.
 
@@ -29,7 +31,48 @@ python3 generate.py \
 
 The default output directory is `output/corpus/`. Every thesis directory
 contains `thesis.tex`, `thesis.pdf`, `metadata.json`, `compile.log`, and a
-`figures/` directory. The corpus root contains `manifest.json`.
+`figures/` directory. The corpus root contains `manifest.json`,
+`ground_truth.csv`, and `ground_truth_details.jsonl`.
+
+== Controlled violations and ground truth
+
+Generate a corpus where 25% of the documents are valid and every other
+document contains one reproducibly selected violation:
+
+[source,shell]
+----
+python3 generate.py --count 100 --seed 42 --profile mixed --valid-ratio 0.25
+----
+
+`ground_truth.csv` has one row per document. The columns
+`violates_margin` and `violates_page_numbering` use `0` for a rule that is not
+broken and `1` for a broken rule. `mutation_ids` records the exact mutation.
+The JSON Lines detail file records its subrule, scope, expected value, and
+actual value.
+
+The initial mutation catalog contains:
+
+* `margin.inner.too_small`
+* `margin.outer.too_small`
+* `numbering.title.visible`
+* `numbering.preliminary.wrong_style`
+* `numbering.main.wrong_position`
+
+For diagnosis or fixtures, force one mutation (or force a valid document)
+across the requested corpus:
+
+[source,shell]
+----
+python3 generate.py --count 1 --mutation-id numbering.main.wrong_position
+python3 generate.py --count 1 --mutation-id none
+----
+
+At most one mutation is applied to each document in this first version, so a
+positive label has a single known cause. Content generation and mutation
+selection use separate deterministic seeds; changing the mutation does not
+change chapters, paragraphs, figures, or tables.
+
+The valid layout and mutation thresholds come from `rules.json`.
 
 Each thesis seed is the unsigned integer represented by the first eight bytes
 of SHA-256 over `thesis:<global-seed>:<corpus-index>`. To regenerate a

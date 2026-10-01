@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a reproducible corpus of valid synthetic LaTeX theses."""
+"""Generate a reproducible corpus of synthetic LaTeX theses."""
 
 from __future__ import annotations
 
@@ -16,10 +16,26 @@ import subprocess
 import sys
 import zlib
 
+from ground_truth import (
+    SCHEMA_VERSION as GROUND_TRUTH_SCHEMA_VERSION,
+    row_from_metadata,
+    write_csv as write_ground_truth_csv,
+    write_details as write_ground_truth_details,
+)
+from mutations import (
+    MUTATION_IDS,
+    apply_mutation,
+    labels_for,
+    make_valid_layout,
+    select_mutation,
+)
 
-GENERATOR_VERSION = 1
+
+GENERATOR_VERSION = 2
+MUTATION_CATALOG_VERSION = 1
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = PROJECT_ROOT / "synthetic_template" / "thesis_template.tex"
+DEFAULT_RULES = PROJECT_ROOT / "rules.json"
 
 LOREM_WORDS = (
     "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod "
@@ -66,6 +82,10 @@ def local_seed(global_seed: int, corpus_index: int) -> int:
     return stable_seed("thesis", global_seed, corpus_index)
 
 
+def load_rules(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def distributed_slots(
     count: int, section_slots: list[tuple[int, int]], rng: random.Random
 ) -> list[tuple[int, int]]:
@@ -78,9 +98,16 @@ def distributed_slots(
     return result
 
 
-def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
+def generate_spec(
+    args: argparse.Namespace, corpus_index: int, rules: dict | None = None
+) -> dict:
+    if rules is None:
+        rules = load_rules(DEFAULT_RULES)
+
     thesis_seed = local_seed(args.seed, corpus_index)
-    structure_rng = random.Random(stable_seed(thesis_seed, "structure"))
+    content_seed = stable_seed(thesis_seed, "content")
+    mutation_seed = stable_seed(thesis_seed, "mutation")
+    structure_rng = random.Random(stable_seed(content_seed, "structure"))
 
     chapter_count = structure_rng.randint(args.min_chapters, args.max_chapters)
     chapters: list[dict] = []
@@ -104,7 +131,7 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
                     "type": "paragraph",
                     "number": paragraph_number,
                     "seed": stable_seed(
-                        thesis_seed,
+                        content_seed,
                         "paragraph",
                         chapter_number,
                         section_number,
@@ -135,7 +162,7 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
     figure_count = structure_rng.randint(args.min_figures, args.max_figures)
     table_count = structure_rng.randint(args.min_tables, args.max_tables)
 
-    placement_rng = random.Random(stable_seed(thesis_seed, "placement"))
+    placement_rng = random.Random(stable_seed(content_seed, "placement"))
     figure_slots = distributed_slots(figure_count, section_slots, placement_rng)
     table_slots = distributed_slots(table_count, section_slots, placement_rng)
 
@@ -143,7 +170,7 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
     for number, (chapter_number, section_number) in enumerate(figure_slots, 1):
         figure = {
             "id": f"figure_{number:03d}",
-            "seed": stable_seed(thesis_seed, "figure", number),
+            "seed": stable_seed(content_seed, "figure", number),
             "file": f"figures/figure_{number:03d}.png",
             "caption": f"Figura sintética de ejemplo {number}",
             "label": f"fig:synthetic-{number:03d}",
@@ -158,10 +185,10 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
 
     tables: list[dict] = []
     for number, (chapter_number, section_number) in enumerate(table_slots, 1):
-        table_rng = random.Random(stable_seed(thesis_seed, "table", number))
+        table_rng = random.Random(stable_seed(content_seed, "table", number))
         table = {
             "id": f"table_{number:03d}",
-            "seed": stable_seed(thesis_seed, "table", number),
+            "seed": stable_seed(content_seed, "table", number),
             "caption": f"Datos sintéticos del cuadro {number}",
             "label": f"tab:synthetic-{number:03d}",
             "chapter": chapter_number,
@@ -178,7 +205,7 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
         for section in chapter["sections"]:
             order_rng = random.Random(
                 stable_seed(
-                    thesis_seed,
+                    content_seed,
                     "order",
                     chapter["number"],
                     section["number"],
@@ -186,12 +213,23 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
             )
             order_rng.shuffle(section["items"])
 
+    base_layout = make_valid_layout(rules)
+    mutation_id = select_mutation(
+        args.profile,
+        args.valid_ratio,
+        args.mutation_id,
+        mutation_seed,
+    )
+    layout, mutations = apply_mutation(base_layout, mutation_id)
+
     thesis_id = f"thesis_{corpus_index:04d}"
     return {
         "generator_version": GENERATOR_VERSION,
         "id": thesis_id,
         "corpus_index": corpus_index,
         "seed": thesis_seed,
+        "content_seed": content_seed,
+        "mutation_seed": mutation_seed,
         "title": f"Tesis sintética reproducible {corpus_index:04d}",
         "author": f"Autor Sintético {corpus_index:04d}",
         "year": args.year,
@@ -208,6 +246,9 @@ def generate_spec(args: argparse.Namespace, corpus_index: int) -> dict:
         "chapters": chapters,
         "figures": figures,
         "tables": tables,
+        "layout": layout,
+        "mutations": mutations,
+        "labels": labels_for(mutations),
         "compile": {"status": "pending", "engine": "latexmk"},
     }
 
@@ -314,12 +355,73 @@ def latex_escape(value: object) -> str:
     return "".join(replacements.get(character, character) for character in str(value))
 
 
+def cm(value: object) -> str:
+    return format(float(value), "g")
+
+
+def latex_numbering_style(style: str) -> str:
+    styles = {"lower_roman": "roman", "arabic": "arabic"}
+    try:
+        return styles[style]
+    except KeyError as error:
+        raise ValueError(f"Unsupported page-numbering style: {style}") from error
+
+
+def render_main_page_number_placement(numbering: dict) -> str:
+    position = numbering["main_position"]
+    top = cm(numbering["main_top_distance_cm"])
+    side = cm(numbering["main_right_distance_cm"])
+    if position == "top_right":
+        x_coordinate = rf"\dimexpr\paperwidth-{side}cm\relax"
+        alignment = "r"
+    elif position == "top_left":
+        x_coordinate = f"{side}cm"
+        alignment = "l"
+    else:
+        raise ValueError(f"Unsupported main page-number position: {position}")
+
+    return "\n".join(
+        (
+            r"  \AtPageLowerLeft{%",
+            r"    \put(",
+            rf"      \LenToUnit{{{x_coordinate}}},",
+            rf"      \LenToUnit{{\dimexpr\paperheight-{top}cm\relax}}",
+            rf"    ){{\makebox[0pt][{alignment}]{{\normalfont\normalsize\thepage}}}}%",
+            r"  }%",
+        )
+    )
+
+
 def render_thesis(template: str, spec: dict) -> str:
+    margins = spec["layout"]["margins"]
+    numbering = spec["layout"]["numbering"]
     replacements = {
         "@@TITLE@@": latex_escape(spec["title"]),
         "@@AUTHOR@@": latex_escape(spec["author"]),
         "@@THESIS_ID@@": latex_escape(spec["id"]),
         "@@YEAR@@": latex_escape(spec["year"]),
+        "@@MARGIN_INNER_CM@@": cm(margins["inner_cm"]),
+        "@@MARGIN_OUTER_CM@@": cm(margins["outer_cm"]),
+        "@@MARGIN_TOP_CM@@": cm(margins["top_cm"]),
+        "@@MARGIN_BOTTOM_CM@@": cm(margins["bottom_cm"]),
+        "@@TITLE_PAGE_VISIBILITY@@": (
+            r"\syntheticshowtitlepagetrue"
+            if numbering["title_visible"]
+            else r"\syntheticshowtitlepagefalse"
+        ),
+        "@@PRELIMINARY_BOTTOM_DISTANCE_CM@@": cm(
+            numbering["preliminary_bottom_distance_cm"]
+        ),
+        "@@MAIN_PAGE_NUMBER_PLACEMENT@@": render_main_page_number_placement(
+            numbering
+        ),
+        "@@PRELIMINARY_NUMBERING_STYLE@@": latex_numbering_style(
+            numbering["preliminary_style"]
+        ),
+        "@@MAIN_NUMBERING_STYLE@@": latex_numbering_style(
+            numbering["main_style"]
+        ),
+        "@@MAIN_FIRST_NUMBER@@": str(numbering["main_first_number"]),
         "@@BODY@@": render_body(spec),
     }
     rendered = template
@@ -478,6 +580,8 @@ def summary_from_metadata(metadata: dict) -> dict:
         "paragraphs_per_section": metadata["paragraphs_per_section"],
         "figures": metadata["figure_count"],
         "tables": metadata["table_count"],
+        "labels": metadata["labels"],
+        "mutation_ids": [item["id"] for item in metadata["mutations"]],
         "compile_status": metadata["compile"]["status"],
         "metadata_file": f"{metadata['id']}/metadata.json",
     }
@@ -502,6 +606,10 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
             )
     if not args.template.is_file():
         parser.error(f"template not found: {args.template}")
+    if not args.rules.is_file():
+        parser.error(f"rules snapshot not found: {args.rules}")
+    if not 0.0 <= args.valid_ratio <= 1.0:
+        parser.error("--valid-ratio must be between 0 and 1")
     if shutil.which("latexmk") is None:
         parser.error("latexmk is required but was not found on PATH")
 
@@ -523,7 +631,10 @@ def prepare_output_directory(output_dir: Path, overwrite: bool) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate a reproducible corpus of valid synthetic theses."
+        description=(
+            "Generate a reproducible corpus of valid and deliberately mutated "
+            "synthetic theses."
+        )
     )
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed", type=int, default=0)
@@ -543,6 +654,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir", type=Path, default=PROJECT_ROOT / "output" / "corpus"
     )
     parser.add_argument("--template", type=Path, default=DEFAULT_TEMPLATE)
+    parser.add_argument("--rules", type=Path, default=DEFAULT_RULES)
+    parser.add_argument(
+        "--profile",
+        choices=("valid", "mixed"),
+        default="valid",
+        help="valid produces no violations; mixed selects at most one per document",
+    )
+    parser.add_argument(
+        "--valid-ratio",
+        type=float,
+        default=0.25,
+        help="probability of a valid document under the mixed profile",
+    )
+    parser.add_argument(
+        "--mutation-id",
+        choices=("none", *MUTATION_IDS),
+        help="force one mutation for every document (or force none)",
+    )
     parser.add_argument(
         "--overwrite",
         action="store_true",
@@ -554,9 +683,16 @@ def build_parser() -> argparse.ArgumentParser:
 def generate_corpus(args: argparse.Namespace) -> int:
     prepare_output_directory(args.output_dir, args.overwrite)
     template = args.template.read_text(encoding="utf-8")
+    rules = load_rules(args.rules)
     indices = range(args.start_index, args.start_index + args.count)
+    ground_truth_path = args.output_dir / "ground_truth.csv"
+    ground_truth_details_path = args.output_dir / "ground_truth_details.jsonl"
+    ground_truth_rows: list[dict] = []
+    document_metadata: list[dict] = []
     manifest = {
         "generator_version": GENERATOR_VERSION,
+        "mutation_catalog_version": MUTATION_CATALOG_VERSION,
+        "ground_truth_schema_version": GROUND_TRUTH_SCHEMA_VERSION,
         "status": "running",
         "seed": args.seed,
         "seed_derivation": (
@@ -575,15 +711,26 @@ def generate_corpus(args: argparse.Namespace) -> int:
             "figures": [args.min_figures, args.max_figures],
             "tables": [args.min_tables, args.max_tables],
             "year": args.year,
+            "profile": args.profile,
+            "valid_ratio": args.valid_ratio,
+            "forced_mutation": args.mutation_id,
+            "max_mutations_per_document": 1,
+        },
+        "ground_truth": {
+            "csv": ground_truth_path.name,
+            "details": ground_truth_details_path.name,
+            "semantics": "1 = rule violated; 0 = rule not violated",
         },
         "documents": [],
         "failures": [],
     }
     manifest_path = args.output_dir / "manifest.json"
     write_json(manifest_path, manifest)
+    write_ground_truth_csv(ground_truth_path, ground_truth_rows)
+    write_ground_truth_details(ground_truth_details_path, document_metadata)
 
     for position, corpus_index in enumerate(indices, 1):
-        spec = generate_spec(args, corpus_index)
+        spec = generate_spec(args, corpus_index, rules)
         document_dir = args.output_dir / spec["id"]
         figures_dir = document_dir / "figures"
         figures_dir.mkdir(parents=True)
@@ -601,6 +748,10 @@ def generate_corpus(args: argparse.Namespace) -> int:
         success, _ = compile_thesis(document_dir)
         spec["compile"]["status"] = "success" if success else "failed"
         write_json(metadata_path, spec)
+        document_metadata.append(spec)
+        ground_truth_rows.append(row_from_metadata(spec))
+        write_ground_truth_csv(ground_truth_path, ground_truth_rows)
+        write_ground_truth_details(ground_truth_details_path, document_metadata)
         manifest["documents"].append(summary_from_metadata(spec))
         if success:
             print(f"[{position}/{args.count}] {spec['id']}: OK", flush=True)
@@ -632,6 +783,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     args.output_dir = args.output_dir.resolve()
     args.template = args.template.resolve()
+    args.rules = args.rules.resolve()
     validate_args(args, parser)
     try:
         return generate_corpus(args)

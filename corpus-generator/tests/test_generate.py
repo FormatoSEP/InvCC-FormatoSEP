@@ -8,6 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 import generate
+import ground_truth
 
 
 def args_for_tests() -> argparse.Namespace:
@@ -24,6 +25,9 @@ def args_for_tests() -> argparse.Namespace:
         max_figures=3,
         min_tables=1,
         max_tables=3,
+        profile="valid",
+        valid_ratio=0.25,
+        mutation_id=None,
     )
 
 
@@ -41,6 +45,10 @@ class GeneratorTests(unittest.TestCase):
         self.assertLessEqual(first["chapter_count"], args.max_chapters)
         self.assertGreaterEqual(first["figure_count"], args.min_figures)
         self.assertLessEqual(first["figure_count"], args.max_figures)
+        self.assertEqual(first["labels"], {"margin": 0, "page_numbering": 0})
+        self.assertEqual(first["mutations"], [])
+        self.assertEqual(first["layout"]["margins"]["inner_cm"], 3.5)
+        self.assertEqual(first["layout"]["margins"]["outer_cm"], 2.75)
 
     def test_template_renders_without_unresolved_markers(self) -> None:
         spec = generate.generate_spec(args_for_tests(), 3)
@@ -50,6 +58,49 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn(r"\tableofcontents", rendered)
         self.assertIn(r"thesis\_0003", rendered)
         self.assertEqual(rendered.count(r"\chapter{"), spec["chapter_count"] + 1)
+
+    def test_each_forced_mutation_has_the_expected_binary_label(self) -> None:
+        expected_rule = {
+            "margin.inner.too_small": "margin",
+            "margin.outer.too_small": "margin",
+            "numbering.title.visible": "page_numbering",
+            "numbering.preliminary.wrong_style": "page_numbering",
+            "numbering.main.wrong_position": "page_numbering",
+        }
+        for mutation_id, rule in expected_rule.items():
+            with self.subTest(mutation_id=mutation_id):
+                args = args_for_tests()
+                args.mutation_id = mutation_id
+                spec = generate.generate_spec(args, 5)
+                self.assertEqual(
+                    [mutation["id"] for mutation in spec["mutations"]],
+                    [mutation_id],
+                )
+                self.assertEqual(spec["labels"][rule], 1)
+                other_rule = (
+                    "page_numbering" if rule == "margin" else "margin"
+                )
+                self.assertEqual(spec["labels"][other_rule], 0)
+
+    def test_mutation_selection_does_not_change_document_content(self) -> None:
+        valid_args = args_for_tests()
+        mutated_args = args_for_tests()
+        mutated_args.mutation_id = "numbering.main.wrong_position"
+        valid = generate.generate_spec(valid_args, 9)
+        mutated = generate.generate_spec(mutated_args, 9)
+        for key in ("chapters", "figures", "tables", "content_seed"):
+            self.assertEqual(valid[key], mutated[key])
+
+    def test_ground_truth_row_uses_one_for_a_broken_rule(self) -> None:
+        args = args_for_tests()
+        args.mutation_id = "margin.inner.too_small"
+        spec = generate.generate_spec(args, 2)
+        spec["compile"]["status"] = "success"
+        row = ground_truth.row_from_metadata(spec)
+        self.assertEqual(row["has_any_violation"], 1)
+        self.assertEqual(row["violates_margin"], 1)
+        self.assertEqual(row["violates_page_numbering"], 0)
+        self.assertEqual(row["mutation_ids"], "margin.inner.too_small")
 
     def test_png_is_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
