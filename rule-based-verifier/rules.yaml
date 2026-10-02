@@ -23,7 +23,7 @@ page_size:
 
 document_structure:
   main_content_markers:
-    - '^introducción$'
+    - '^introducción(?:\s+.*)?$'
     - '^capítulo\s+1(?:[.:].*)?$'
 
 # "Las páginas de la presentación llevarán números romanos, en minúscula, colocados en el centro y a

@@ -30,9 +30,18 @@ class OutlineEntry:
 
 
 @dataclass
+class PageLabel:
+    start_page: int
+    style: str
+    first_page_number: int
+    prefix: str
+
+
+@dataclass
 class Document:
     pages: list[Page]
     outline: list[OutlineEntry] = field(default_factory=list)
+    page_labels: list[PageLabel] = field(default_factory=list)
 
 
 @dataclass

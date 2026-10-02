@@ -9,8 +9,34 @@ from models import Document, OutlineEntry
 class BoundaryResult:
     status: str
     page_number: int | None
+    sources: list[str]
     matching_entries: list[OutlineEntry]
     message: str
+
+
+def find_bookmark_candidates(
+    document: Document, patterns: list[re.Pattern[str]]
+) -> list[OutlineEntry]:
+    return [
+        entry
+        for entry in document.outline
+        if any(pattern.fullmatch(entry.title.strip()) for pattern in patterns)
+    ]
+
+
+def find_page_label_candidates(document: Document) -> list[int]:
+    candidates: list[int] = []
+    labels = sorted(document.page_labels, key=lambda label: label.start_page)
+
+    for previous, current in zip(labels, labels[1:]):
+        changes_from_roman = previous.style in {"r", "R"}
+        restarts_in_arabic = (
+            current.style == "D" and current.first_page_number == 1
+        )
+        if changes_from_roman and restarts_in_arabic:
+            candidates.append(current.start_page)
+
+    return candidates
 
 
 def detect_main_content_start(
@@ -20,41 +46,74 @@ def detect_main_content_start(
         re.compile(pattern, re.IGNORECASE)
         for pattern in rule["main_content_markers"]
     ]
-    matches = [
-        entry
-        for entry in document.outline
-        if any(pattern.fullmatch(entry.title.strip()) for pattern in patterns)
-    ]
-    page_numbers = sorted({entry.page_number for entry in matches})
+    bookmark_matches = find_bookmark_candidates(document, patterns)
+    bookmark_pages = sorted(
+        {entry.page_number for entry in bookmark_matches}
+    )
+    page_label_pages = sorted(set(find_page_label_candidates(document)))
 
-    if not page_numbers:
-        return BoundaryResult(
-            status="undetermined",
-            page_number=None,
-            matching_entries=[],
-            message="No PDF bookmark identifies the start of the main content",
-        )
-
-    if len(page_numbers) > 1:
+    if len(bookmark_pages) > 1:
         details = ", ".join(
             f"{entry.title!r} on page {entry.page_number}"
-            for entry in matches
+            for entry in bookmark_matches
         )
         return BoundaryResult(
             status="conflict",
             page_number=None,
-            matching_entries=matches,
+            sources=["bookmarks"],
+            matching_entries=bookmark_matches,
             message=f"Main-content bookmarks point to different pages: {details}",
         )
 
-    page_number = page_numbers[0]
-    titles = ", ".join(repr(entry.title) for entry in matches)
+    if len(page_label_pages) > 1:
+        pages = ", ".join(str(page) for page in page_label_pages)
+        return BoundaryResult(
+            status="conflict",
+            page_number=None,
+            sources=["page_labels"],
+            matching_entries=bookmark_matches,
+            message=f"Page labels contain multiple Roman-to-Arabic transitions: {pages}",
+        )
+
+    detected_pages = set(bookmark_pages + page_label_pages)
+    sources = []
+    if bookmark_pages:
+        sources.append("bookmarks")
+    if page_label_pages:
+        sources.append("page_labels")
+
+    if not detected_pages:
+        return BoundaryResult(
+            status="undetermined",
+            page_number=None,
+            sources=[],
+            matching_entries=[],
+            message=(
+                "Neither PDF bookmarks nor page labels identify the start "
+                "of the main content"
+            ),
+        )
+
+    if len(detected_pages) > 1:
+        return BoundaryResult(
+            status="conflict",
+            page_number=None,
+            sources=sources,
+            matching_entries=bookmark_matches,
+            message=(
+                f"Bookmarks indicate page {bookmark_pages[0]}, but page "
+                f"labels indicate page {page_label_pages[0]}"
+            ),
+        )
+
+    page_number = detected_pages.pop()
     return BoundaryResult(
         status="detected",
         page_number=page_number,
-        matching_entries=matches,
+        sources=sources,
+        matching_entries=bookmark_matches,
         message=(
             f"Main content begins on physical page {page_number}, "
-            f"identified by bookmark {titles}"
+            f"identified by {', '.join(sources)}"
         ),
     )
