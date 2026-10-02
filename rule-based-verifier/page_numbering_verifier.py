@@ -61,12 +61,42 @@ def find_number_candidates(page: Page) -> list[TextLine]:
     return candidates
 
 
+def matches_number_style(text: str, style: str) -> bool:
+    text = text.strip()
+    if style == "lower_roman":
+        return bool(re.fullmatch(r"[ivxlcdm]+", text, re.IGNORECASE))
+    if style == "arabic":
+        return bool(re.fullmatch(r"\d+", text))
+    raise ValueError(f"Unsupported page-number style: {style}")
+
+
 def select_candidate(
     page: Page,
     expected: str,
+    style: str,
     violations: list[Violation],
 ) -> TextLine | None:
-    candidates = find_number_candidates(page)
+    candidates = [
+        line
+        for line in find_number_candidates(page)
+        if matches_number_style(line.text, style)
+    ]
+    exact_matches = [
+        line for line in candidates if line.text.strip() == expected
+    ]
+
+    if len(exact_matches) == 1:
+        return exact_matches[0]
+
+    if len(exact_matches) > 1:
+        violations.append(
+            Violation(
+                page.number,
+                "page_numbering",
+                f"Page number {expected!r} appears more than once",
+            )
+        )
+        return exact_matches[0]
 
     if not candidates:
         violations.append(
@@ -84,10 +114,7 @@ def select_candidate(
             )
         )
 
-    candidate = next(
-        (line for line in candidates if line.text.strip() == expected),
-        candidates[0],
-    )
+    candidate = candidates[0]
     actual = candidate.text.strip()
 
     if actual != expected:
@@ -211,7 +238,12 @@ def verify_page_numbering(
 
         if page.number < main_start:
             expected = to_roman(page.number)
-            number = select_candidate(page, expected, violations)
+            number = select_candidate(
+                page,
+                expected,
+                rule["preliminary_pages"]["style"],
+                violations,
+            )
             if number is not None:
                 verify_preliminary_position(
                     page, number, rule["preliminary_pages"], violations
@@ -223,7 +255,12 @@ def verify_page_numbering(
             + page.number
             - main_start
         )
-        number = select_candidate(page, str(expected_number), violations)
+        number = select_candidate(
+            page,
+            str(expected_number),
+            rule["main_content"]["style"],
+            violations,
+        )
         if number is not None:
             verify_main_position(
                 page, number, rule["main_content"], violations
