@@ -1,7 +1,13 @@
 # "El margen interno de la página será de 3.5 cm y los demás márgenes deberán ser de 2.5 a 3 cm."
 margin:
   unit: cm
-  inner: 3.5 # inner margin is assumed to be the left margin
+  inner: 3.5
+  horizontal_layout:
+    symmetry_tolerance: 0.3
+    allowed_modes:
+      - symmetric
+      - left_inner
+      - mirrored
   top:
     min: 2.5
     max: 3.0

@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from models import Document, Page, TextBlock, VerificationResult, Violation
@@ -10,6 +11,12 @@ MIN_BODY_LINE_WIDTH_RATIO = 0.45
 MAX_RUNNING_HEADER_HEIGHT_CM = 2.0
 RUNNING_HEADER_Y_TOLERANCE_POINTS = 3.0
 MIN_RUNNING_HEADER_PAGES = 2
+
+
+@dataclass
+class HorizontalLayout:
+    mode: str
+    inner_side_by_parity: dict[int, str]
 
 
 def points_to_cm(points: float) -> float:
@@ -80,9 +87,9 @@ def measure_minimum_margins(
     bottom_edge = max(block.bounding_box[3] for block in blocks)
 
     return {
-        "inner": points_to_cm(left_edge),
+        "left": points_to_cm(left_edge),
         "top": points_to_cm(top_edge),
-        "outer": points_to_cm(page.width - right_edge),
+        "right": points_to_cm(page.width - right_edge),
         "bottom": points_to_cm(page.height - bottom_edge),
     }
 
@@ -118,11 +125,72 @@ def estimate_body_horizontal_margins(
     right_edges = [line.bounding_box[2] for line in body_lines]
 
     return {
-        "inner": points_to_cm(percentile(left_edges, 0.10)),
-        "outer": points_to_cm(
+        "left": points_to_cm(percentile(left_edges, 0.10)),
+        "right": points_to_cm(
             page.width - percentile(right_edges, 0.90)
         ),
     }
+
+
+def classify_horizontal_layout(
+    page_margins: dict[int, dict[str, float]],
+    symmetry_tolerance: float,
+) -> HorizontalLayout:
+    directional_sides: dict[int, str] = {}
+
+    for page_number, margins in page_margins.items():
+        difference = margins["left"] - margins["right"]
+        if abs(difference) <= symmetry_tolerance:
+            continue
+        directional_sides[page_number] = "left" if difference > 0 else "right"
+
+    if not page_margins:
+        return HorizontalLayout("undetermined", {})
+    if not directional_sides:
+        return HorizontalLayout("symmetric", {})
+
+    observed_sides = set(directional_sides.values())
+    if observed_sides == {"left"}:
+        return HorizontalLayout("left_inner", {})
+    if observed_sides == {"right"}:
+        return HorizontalLayout("right_only", {})
+
+    sides_by_parity = {
+        parity: {
+            side
+            for page_number, side in directional_sides.items()
+            if page_number % 2 == parity
+        }
+        for parity in (0, 1)
+    }
+    alternates_by_parity = (
+        len(sides_by_parity[0]) == 1
+        and len(sides_by_parity[1]) == 1
+        and sides_by_parity[0] != sides_by_parity[1]
+    )
+
+    if not alternates_by_parity:
+        return HorizontalLayout("inconsistent", {})
+
+    return HorizontalLayout(
+        "mirrored",
+        {
+            parity: next(iter(sides))
+            for parity, sides in sides_by_parity.items()
+        },
+    )
+
+
+def horizontal_roles(
+    layout: HorizontalLayout, page_number: int
+) -> dict[str, str]:
+    if layout.mode == "left_inner":
+        return {"left": "inner", "right": "outer"}
+    if layout.mode == "mirrored":
+        inner_side = layout.inner_side_by_parity[page_number % 2]
+        outer_side = "right" if inner_side == "left" else "left"
+        return {inner_side: "inner", outer_side: "outer"}
+    return {"left": "outer", "right": "outer"}
 
 
 def verify_margins(
@@ -131,6 +199,41 @@ def verify_margins(
     violations: list[Violation] = []
     top_minimum = float(rule["top"]["min"])
     running_headers = detect_running_headers(document, top_minimum)
+    body_margins = {
+        page.number: margins
+        for page in document.pages
+        if (
+            margins := estimate_body_horizontal_margins(
+                page, running_headers
+            )
+        )
+        is not None
+    }
+    layout_rule = rule["horizontal_layout"]
+    layout = classify_horizontal_layout(
+        body_margins,
+        float(layout_rule["symmetry_tolerance"]),
+    )
+    allowed_modes = set(layout_rule["allowed_modes"])
+
+    if layout.mode not in allowed_modes:
+        messages = {
+            "right_only": (
+                "The larger horizontal margin appears only on the right; "
+                "a right inner margin must alternate with the left"
+            ),
+            "inconsistent": (
+                "Asymmetric horizontal margins do not alternate consistently "
+                "between pages"
+            ),
+            "undetermined": (
+                "The horizontal margin layout could not be determined because "
+                "there is not enough body text"
+            ),
+        }
+        violations.append(
+            Violation(None, "margin", messages[layout.mode])
+        )
 
     for page in document.pages:
         minimum_margins = measure_minimum_margins(page, running_headers)
@@ -142,17 +245,27 @@ def verify_margins(
             continue
 
         expected_inner = float(rule["inner"])
-        actual_inner = round(minimum_margins["inner"], 2)
-        if actual_inner + MARGIN_TOLERANCE_CM < expected_inner:
-            violations.append(
-                Violation(
-                    page.number,
-                    "margin",
-                    f"Inner margin is {actual_inner:.2f} cm; minimum is {expected_inner:.2f} cm",
-                )
-            )
+        expected_outer_minimum = float(rule["outer"]["min"])
+        roles = horizontal_roles(layout, page.number)
 
-        for side in ("top", "outer", "bottom"):
+        for side in ("left", "right"):
+            role = roles[side]
+            minimum = (
+                expected_inner
+                if role == "inner"
+                else expected_outer_minimum
+            )
+            actual = round(minimum_margins[side], 2)
+            if actual + MARGIN_TOLERANCE_CM < minimum:
+                violations.append(
+                    Violation(
+                        page.number,
+                        "margin",
+                        f"{side.capitalize()} {role} margin is {actual:.2f} cm; minimum is {minimum:.2f} cm",
+                    )
+                )
+
+        for side in ("top", "bottom"):
             minimum = float(rule[side]["min"])
             actual = round(minimum_margins[side], 2)
 
@@ -165,35 +278,22 @@ def verify_margins(
                     )
                 )
 
-        body_margins = estimate_body_horizontal_margins(
-            page, running_headers
-        )
-        if body_margins is None:
+        page_body_margins = body_margins.get(page.number)
+        if page_body_margins is None or layout.mode not in allowed_modes:
             continue
 
-        if (
-            round(body_margins["inner"], 2)
-            > expected_inner + MARGIN_TOLERANCE_CM
-        ):
-            violations.append(
-                Violation(
-                    page.number,
-                    "margin",
-                    f"Body inner margin is {body_margins['inner']:.2f} cm; maximum is {expected_inner:.2f} cm",
-                )
-            )
-
         maximum_outer = float(rule["outer"]["max"])
-        if (
-            round(body_margins["outer"], 2)
-            > maximum_outer + MARGIN_TOLERANCE_CM
-        ):
-            violations.append(
-                Violation(
-                    page.number,
-                    "margin",
-                    f"Body outer margin is {body_margins['outer']:.2f} cm; maximum is {maximum_outer:.2f} cm",
+        for side in ("left", "right"):
+            role = roles[side]
+            maximum = expected_inner if role == "inner" else maximum_outer
+            actual = round(page_body_margins[side], 2)
+            if actual > maximum + MARGIN_TOLERANCE_CM:
+                violations.append(
+                    Violation(
+                        page.number,
+                        "margin",
+                        f"Body {side} {role} margin is {actual:.2f} cm; maximum is {maximum:.2f} cm",
+                    )
                 )
-            )
 
     return VerificationResult(violations=violations)
