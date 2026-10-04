@@ -216,10 +216,19 @@ def verify_page_numbering(
     main_content_start_page: int,
 ) -> VerificationResult:
     violations: list[Violation] = []
-    title_page = int(rule["title_page"]["physical_page"])
+    title_page_rule = rule["title_page"]
+    title_page = int(title_page_rule["physical_page"])
+    if (
+        title_page_rule.get("allow_preceding_blank_page", False)
+        and document.pages[title_page - 1].is_blank
+    ):
+        title_page += 1
     main_start = main_content_start_page
 
     for page in document.pages:
+        if page.number < title_page:
+            continue
+
         if page.number == title_page:
             visible_title_numbers = [
                 line
@@ -237,7 +246,8 @@ def verify_page_numbering(
             continue
 
         if page.number < main_start:
-            expected = to_roman(page.number)
+            logical_page_number = page.number - title_page + 1
+            expected = to_roman(logical_page_number)
             number = select_candidate(
                 page,
                 expected,

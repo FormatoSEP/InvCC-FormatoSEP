@@ -20,6 +20,7 @@ class Page:
     width: float
     height: float
     text_blocks: list[TextBlock]
+    is_blank: bool = False
 
 
 @dataclass

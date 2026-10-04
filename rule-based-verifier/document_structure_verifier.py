@@ -1,0 +1,288 @@
+import re
+from typing import Any
+
+from models import Document, Page, VerificationResult, Violation
+
+
+def page_text(page: Page) -> str:
+    text = " ".join(block.text for block in page.text_blocks)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def compile_patterns(patterns: list[str]) -> list[re.Pattern[str]]:
+    return [re.compile(pattern, re.IGNORECASE) for pattern in patterns]
+
+
+def find_section_pages(
+    document: Document,
+    patterns: list[str],
+    start_page: int,
+    end_page: int,
+) -> list[int]:
+    compiled = compile_patterns(patterns)
+    all_outline_pages = sorted(
+        {
+            entry.page_number
+            for entry in document.outline
+            if any(
+                pattern.fullmatch(entry.title.strip())
+                for pattern in compiled
+            )
+        }
+    )
+    if all_outline_pages:
+        return [
+            page
+            for page in all_outline_pages
+            if start_page <= page <= end_page
+        ]
+
+    return sorted(
+        {
+            page.number
+            for page in document.pages
+            if start_page <= page.number <= end_page
+            and any(
+                pattern.fullmatch(line.text.strip())
+                for block in page.text_blocks
+                for line in block.lines
+                for pattern in compiled
+                if line.bounding_box[1] <= page.height * 0.5
+            )
+        }
+    )
+
+
+def verify_required_text(
+    page: Page,
+    patterns: list[str],
+    section_name: str,
+    violations: list[Violation],
+) -> None:
+    text = page_text(page)
+    missing = [
+        pattern
+        for pattern in patterns
+        if re.search(pattern, text, re.IGNORECASE) is None
+    ]
+    if missing:
+        violations.append(
+            Violation(
+                page.number,
+                "document_structure",
+                f"{section_name} is missing required text: {', '.join(missing)}",
+            )
+        )
+
+
+def verify_ordered_sections(
+    document: Document,
+    sections: list[dict[str, Any]],
+    start_page: int,
+    end_page: int,
+    violations: list[Violation],
+    content_evidence: dict[str, bool] | None = None,
+) -> dict[str, int]:
+    found: dict[str, int] = {}
+    previous_page = start_page - 1
+
+    for section in sections:
+        section_id = section["id"]
+        requirement = section["required"]
+        evidence_exists = (content_evidence or {}).get(section_id, False)
+        is_required = requirement is True or (
+            requirement == "when_present" and evidence_exists
+        )
+        pages = find_section_pages(
+            document,
+            section["patterns"],
+            start_page,
+            end_page,
+        )
+
+        if not pages:
+            if is_required:
+                violations.append(
+                    Violation(
+                        None,
+                        "document_structure",
+                        f"Required section {section_id!r} was not found",
+                    )
+                )
+            continue
+
+        if requirement == "when_present" and not evidence_exists:
+            violations.append(
+                Violation(
+                    pages[0],
+                    "document_structure",
+                    f"Section {section_id!r} exists but no corresponding content was found",
+                )
+            )
+
+        if len(pages) > 1:
+            violations.append(
+                Violation(
+                    None,
+                    "document_structure",
+                    f"Section {section_id!r} appears on multiple pages: {pages}",
+                )
+            )
+
+        page_number = pages[0]
+        found[section_id] = page_number
+        if page_number <= previous_page:
+            violations.append(
+                Violation(
+                    page_number,
+                    "document_structure",
+                    f"Section {section_id!r} is out of order",
+                )
+            )
+        previous_page = max(previous_page, page_number)
+
+        required_text = section.get("required_text", [])
+        if required_text:
+            verify_required_text(
+                document.pages[page_number - 1],
+                required_text,
+                section_id,
+                violations,
+            )
+
+    return found
+
+
+def detect_conditional_content(
+    document: Document,
+    sections: list[dict[str, Any]],
+    start_page: int,
+) -> dict[str, bool]:
+    pages = [page for page in document.pages if page.number >= start_page]
+    evidence: dict[str, bool] = {}
+
+    for section in sections:
+        if section["required"] != "when_present":
+            continue
+
+        evidence_rule = section["evidence"]
+        line_patterns = compile_patterns(evidence_rule.get("line_patterns", []))
+        text_patterns = compile_patterns(evidence_rule.get("text_patterns", []))
+
+        has_matching_line = any(
+            pattern.search(line.text.strip())
+            for page in pages
+            for block in page.text_blocks
+            for line in block.lines
+            for pattern in line_patterns
+        )
+        has_matching_text = any(
+            pattern.search(page_text(page))
+            for page in pages
+            for pattern in text_patterns
+        )
+        evidence[section["id"]] = bool(
+            has_matching_line
+            or has_matching_text
+        )
+
+    return evidence
+
+
+def verify_thesis_structure(
+    document: Document,
+    rule: dict[str, Any],
+    main_content_start_page: int,
+) -> VerificationResult:
+    violations: list[Violation] = []
+    if not document.pages:
+        return VerificationResult(
+            [Violation(None, "document_structure", "Document has no pages")]
+        )
+
+    title_rule = rule["title_page"]
+    title_page_number = int(title_rule["physical_page"])
+    if (
+        title_rule.get("allow_preceding_blank_page", False)
+        and document.pages[title_page_number - 1].is_blank
+    ):
+        title_page_number += 1
+    if title_page_number > len(document.pages):
+        violations.append(
+            Violation(None, "document_structure", "Title page is missing")
+        )
+    else:
+        verify_required_text(
+            document.pages[title_page_number - 1],
+            title_rule["required_text"],
+            "title_page",
+            violations,
+        )
+
+    presentation_start = title_page_number + 1
+    presentation_end = main_content_start_page - 1
+    content_evidence = detect_conditional_content(
+        document,
+        rule["presentation_sections"],
+        main_content_start_page,
+    )
+    verify_ordered_sections(
+        document,
+        rule["presentation_sections"],
+        presentation_start,
+        presentation_end,
+        violations,
+        content_evidence,
+    )
+
+    conclusions_pages = find_section_pages(
+        document,
+        rule["body"]["conclusions_patterns"],
+        main_content_start_page,
+        len(document.pages),
+    )
+    conclusions_page = conclusions_pages[0] if conclusions_pages else None
+    if not conclusions_pages:
+        violations.append(
+            Violation(
+                None,
+                "document_structure",
+                "Required section 'conclusions' was not found",
+            )
+        )
+    elif len(conclusions_pages) > 1:
+        violations.append(
+            Violation(
+                None,
+                "document_structure",
+                f"Section 'conclusions' appears on multiple pages: {conclusions_pages}",
+            )
+        )
+
+    if conclusions_page is not None:
+        development_sections = {
+            entry.page_number
+            for entry in document.outline
+            if entry.level == 1
+            and main_content_start_page < entry.page_number < conclusions_page
+        }
+        minimum = int(rule["body"]["minimum_development_sections"])
+        if len(development_sections) < minimum:
+            violations.append(
+                Violation(
+                    None,
+                    "document_structure",
+                    "The body does not contain enough development sections between introduction and conclusions",
+                )
+            )
+
+    final_start = (conclusions_page + 1) if conclusions_page else main_content_start_page
+    verify_ordered_sections(
+        document,
+        rule["final_sections"],
+        final_start,
+        len(document.pages),
+        violations,
+    )
+
+    return VerificationResult(violations)

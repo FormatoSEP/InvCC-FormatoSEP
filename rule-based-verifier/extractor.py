@@ -57,12 +57,20 @@ def extract_document(pdf_path: str | Path) -> Document:
         ]
 
         for page_number, pdf_page in enumerate(pdf, start=1):
+            text_blocks = extract_text_blocks(pdf_page)
+            images = pdf_page.get_images(full=True)
+            drawings = pdf_page.get_drawings()
             pages.append(
                 Page(
                     number=page_number,
                     width=pdf_page.rect.width,
                     height=pdf_page.rect.height,
-                    text_blocks=extract_text_blocks(pdf_page),
+                    text_blocks=text_blocks,
+                    is_blank=(
+                        not text_blocks
+                        and not images
+                        and not drawings
+                    ),
                 )
             )
 

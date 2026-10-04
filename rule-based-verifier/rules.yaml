@@ -31,6 +31,76 @@ document_structure:
   main_content_markers:
     - '^introducción(?:\s+.*)?$'
     - '^capítulo\s+1(?:[.:].*)?$'
+  title_page:
+    physical_page: 1
+    allow_preceding_blank_page: true
+    required_text:
+      - 'universidad de costa rica'
+      - 'sistema de estudios de posgrado'
+      - 'tesis.*sometida.*consideración'
+      - 'optar al grado'
+      - 'costa rica'
+  presentation_sections:
+    - id: dedication_acknowledgements
+      required: true
+      patterns:
+        - '^(?:dedicatoria|agradecimientos|dedicatoria y agradecimientos)$'
+    - id: approval_page
+      required: true
+      patterns:
+        - '^hoja de aprobación$'
+      required_text:
+        - 'esta tesis fue aceptada'
+        - 'programa de estudios de posgrado'
+        - 'universidad de costa rica'
+        - 'requisito parcial'
+        - 'optar al grado'
+    - id: table_of_contents
+      required: true
+      patterns:
+        - '^índice(?: general)?$'
+    - id: spanish_abstract
+      required: true
+      patterns:
+        - '^resumen(?: en español)?$'
+    - id: other_language_abstract
+      required: false
+      patterns:
+        - '^(?:abstract|summary|resumen en (?!español).+)$'
+    - id: list_of_tables
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de (?:cuadros|tablas)$'
+      evidence:
+        line_patterns:
+          - '^(?:tabla|cuadro)\s+[A-Z0-9IVX]+'
+    - id: list_of_figures
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de (?:ilustraciones|figuras)(?: y figuras)?$'
+      evidence:
+        line_patterns:
+          - '^(?:figura|ilustración)\s+[A-Z0-9IVX]+'
+    - id: list_of_abbreviations
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de abreviaturas$'
+      evidence:
+        text_patterns:
+          - '\([A-ZÁÉÍÓÚÜÑ]{2,}(?:-[A-ZÁÉÍÓÚÜÑ]{2,})?\)'
+  body:
+    conclusions_patterns:
+      - '^conclusiones?$'
+    minimum_development_sections: 1
+  final_sections:
+    - id: bibliography
+      required: true
+      patterns:
+        - '^(?:bibliografía|referencias(?: bibliográficas)?)$'
+    - id: appendices
+      required: false
+      patterns:
+        - '^(?:apéndice(?:s)?|anexo(?:s)?|material complementario)(?:\s+.*)?$'
 
 # "Las páginas de la presentación llevarán números romanos, en minúscula, colocados en el centro y a
 # dos centímetros por lo menos del borde inferior de la hoja. La página de título no llevará número, pero
@@ -40,6 +110,7 @@ page_numbering:
   unit: cm
   title_page:
     physical_page: 1
+    allow_preceding_blank_page: true
     visible_number: false
     counts_as: 1
   preliminary_pages:

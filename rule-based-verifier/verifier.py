@@ -1,5 +1,6 @@
 from typing import Any
 
+from document_structure_verifier import verify_thesis_structure
 from margin_verifier import verify_margins
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import verify_page_numbering
@@ -30,6 +31,13 @@ def verify_document(
             violations.append(
                 Violation(None, "document_structure", boundary.message)
             )
+        else:
+            result = verify_thesis_structure(
+                document,
+                structure_rule,
+                boundary.page_number,
+            )
+            violations.extend(result.violations)
 
     page_numbering_rule = rules.get("page_numbering")
     if page_numbering_rule is not None:
