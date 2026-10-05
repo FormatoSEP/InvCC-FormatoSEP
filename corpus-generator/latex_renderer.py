@@ -74,6 +74,7 @@ def render_table(table: dict) -> str:
             r"  \centering",
             r"  \small",
             r"  \setlength{\tabcolsep}{4pt}",
+            r"  \setlength{\belowcaptionskip}{0.75em}",
             f"  \\caption{{{table['caption']}}}",
             f"  \\label{{{table['label']}}}",
             f"  \\begin{{tabular}}{{l{'c' * (columns - 1)}}}",
@@ -106,6 +107,65 @@ def render_body(spec: dict) -> str:
                     raise ValueError(f"Unknown content item: {item['type']}")
 
     return "\n\n".join(blocks)
+
+
+def render_foreign_abstract(spec: dict) -> str:
+    if not spec["structure"]["presentation"]["foreign_abstract"]:
+        return ""
+    return "\n".join(
+        (
+            r"\chapter*{Abstract}",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{section}{Abstract}",
+            "",
+            "This reproducible synthetic thesis is intended exclusively for ",
+            "testing the structure and formatting of academic PDF documents.",
+        )
+    )
+
+
+def render_list_of_tables(spec: dict) -> str:
+    if not spec["structure"]["presentation"]["list_of_tables"]:
+        return ""
+    return "\n".join(
+        (
+            r"\clearpage",
+            r"\phantomsection",
+            r"\renewcommand{\listtablename}{Lista de Tablas}",
+            r"\listoftables",
+            r"\addcontentsline{toc}{section}{Lista de Tablas}",
+        )
+    )
+
+
+def render_list_of_figures(spec: dict) -> str:
+    if not spec["structure"]["presentation"]["list_of_figures"]:
+        return ""
+    return "\n".join(
+        (
+            r"\clearpage",
+            r"\phantomsection",
+            r"\renewcommand{\listfigurename}{Lista de Ilustraciones y Figuras}",
+            r"\listoffigures",
+            r"\addcontentsline{toc}{section}{Lista de Ilustraciones y Figuras}",
+        )
+    )
+
+
+def render_appendices(spec: dict) -> str:
+    if not spec["structure"]["final"]["appendices"]:
+        return ""
+    return "\n".join(
+        (
+            r"\clearpage",
+            r"\normalsize",
+            r"\appendix",
+            r"\chapter{Material complementario}",
+            "",
+            "Este apéndice contiene material sintético complementario y ",
+            "demuestra la estructura opcional de anexos de la tesis.",
+        )
+    )
 
 
 def latex_escape(value: object) -> str:
@@ -191,7 +251,11 @@ def render_thesis(template: str, spec: dict) -> str:
             numbering["main_style"]
         ),
         "@@MAIN_FIRST_NUMBER@@": str(numbering["main_first_number"]),
+        "@@FOREIGN_ABSTRACT@@": render_foreign_abstract(spec),
+        "@@LIST_OF_TABLES@@": render_list_of_tables(spec),
+        "@@LIST_OF_FIGURES@@": render_list_of_figures(spec),
         "@@BODY@@": render_body(spec),
+        "@@APPENDICES@@": render_appendices(spec),
     }
     rendered = template
     for marker, value in replacements.items():

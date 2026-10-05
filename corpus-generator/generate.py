@@ -23,7 +23,7 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     if args.start_index < 1:
         parser.error("--start-index must be at least 1")
     ranges = (
-        ("chapters", args.min_chapters, args.max_chapters, 1),
+        ("chapters", args.min_chapters, args.max_chapters, 3),
         ("sections", args.min_sections, args.max_sections, 1),
         ("paragraphs", args.min_paragraphs, args.max_paragraphs, 1),
         ("figures", args.min_figures, args.max_figures, 0),

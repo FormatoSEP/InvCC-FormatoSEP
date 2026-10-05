@@ -14,16 +14,14 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 
-CHAPTER_TOPICS = (
-    "Introducción sintética",
+DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
     "Método simulado",
     "Desarrollo experimental",
     "Resultados ficticios",
     "Discusión ilustrativa",
-    "Conclusiones sintéticas",
     "Trabajo complementario",
 )
 
@@ -68,6 +66,11 @@ def generate_spec(
     content_seed = stable_seed(thesis_seed, "content")
     mutation_seed = stable_seed(thesis_seed, "mutation")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
+    optional_structure_rng = random.Random(
+        stable_seed(content_seed, "optional-structure")
+    )
+    include_foreign_abstract = optional_structure_rng.random() < 0.5
+    include_appendices = optional_structure_rng.random() < 0.5
 
     chapter_count = structure_rng.randint(
         config.min_chapters, config.max_chapters
@@ -79,9 +82,22 @@ def generate_spec(
         section_count = structure_rng.randint(
             config.min_sections, config.max_sections
         )
+        if chapter_number == 1:
+            chapter_role = "introduction"
+            chapter_title = "Introducción"
+        elif chapter_number == chapter_count:
+            chapter_role = "conclusions"
+            chapter_title = "Conclusiones"
+        else:
+            chapter_role = "development"
+            chapter_title = DEVELOPMENT_CHAPTER_TOPICS[
+                (chapter_number - 2) % len(DEVELOPMENT_CHAPTER_TOPICS)
+            ]
+
         chapter = {
             "number": chapter_number,
-            "title": CHAPTER_TOPICS[(chapter_number - 1) % len(CHAPTER_TOPICS)],
+            "role": chapter_role,
+            "title": chapter_title,
             "sections": [],
         }
         for section_number in range(1, section_count + 1):
@@ -186,6 +202,29 @@ def generate_spec(
     )
     layout, mutations = apply_mutation(base_layout, mutation_id)
 
+    structure = {
+        "presentation": {
+            "initial_blank": False,
+            "title_page": True,
+            "dedication_acknowledgments": True,
+            "approval_page": True,
+            "table_of_contents": True,
+            "spanish_abstract": True,
+            "foreign_abstract": include_foreign_abstract,
+            "list_of_tables": table_count > 0,
+            "list_of_figures": figure_count > 0,
+            "list_of_abbreviations": True,
+        },
+        "body": {
+            "chapter_roles": [chapter["role"] for chapter in chapters],
+        },
+        "final": {
+            "bibliography": True,
+            "appendices": include_appendices,
+            "final_blank": False,
+        },
+    }
+
     thesis_id = f"thesis_{corpus_index:04d}"
     return {
         "generator_version": GENERATOR_VERSION,
@@ -210,6 +249,7 @@ def generate_spec(
         "chapters": chapters,
         "figures": figures,
         "tables": tables,
+        "structure": structure,
         "layout": layout,
         "mutations": mutations,
         "labels": labels_for(mutations),

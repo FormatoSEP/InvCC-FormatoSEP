@@ -82,7 +82,7 @@
 
 \begin{titlepage}
   \begin{center}
-    \MakeUppercase{\large Universidad de Ejemplo}\\
+    \MakeUppercase{\large Universidad de Costa Rica}\\
     \MakeUppercase{\large Sistema de Estudios de Posgrado}\\
 
     \vspace*{\stretch{0.9}}
@@ -90,51 +90,69 @@
 
     \vspace*{\stretch{0.9}}
     \parbox{6in}{\centering
-      \large Tesis sintética identificada como \texttt{@@THESIS_ID@@},
-      generada para estudiar la estructura de documentos académicos.\par
+      \large Tesis sometida a la consideración de la Comisión del Programa
+      de Estudios de Posgrado en Computación e Informática para optar al grado
+      de Maestría Académica. Documento sintético \texttt{@@THESIS_ID@@}.\par
     }
 
     \vspace*{\stretch{0.9}}
     {\Large\MakeUppercase{@@AUTHOR@@}\par}
 
     \vspace*{\stretch{0.9}}
-    {\large Ciudad de Ejemplo, País de Ejemplo\\[1em]
+    {\large Ciudad Universitaria ``Rodrigo Facio'', Costa Rica\\[1em]
     @@YEAR@@\par}
   \end{center}
 \end{titlepage}
 
 \setcounter{page}{2}
 
-\chapter*{Agradecimientos}
+\chapter*{Dedicatoria y agradecimientos}
 \phantomsection
-\addcontentsline{toc}{section}{Agradecimientos}
+\addcontentsline{toc}{section}{Dedicatoria y agradecimientos}
 
-Texto breve y genérico de agradecimiento. Este contenido es sintético y no
-corresponde a ninguna persona ni investigación real.
+Dedicatoria breve y genérica seguida de un agradecimiento sintético. Este
+contenido no corresponde a ninguna persona ni investigación real.
 
-\clearpage
+\chapter*{Hoja de Aprobación}
 \phantomsection
 \addcontentsline{toc}{section}{Hoja de Aprobación}
 \begin{center}
-  Esta tesis sintética fue aceptada como ejemplo de un documento académico.
+  \parbox{0.9\textwidth}{\centering
+    Esta tesis fue aceptada por la Comisión del Programa de Estudios de
+    Posgrado en Computación e Informática de la Universidad de Costa Rica,
+    como requisito parcial para optar al grado de Maestría Académica.\par
+  }
 
-  \vspace{5em}
-  \rule{8cm}{0.4pt}\\
+  \vspace{2.2em}
+  \rule{7cm}{0.4pt}\\
   Persona directora de tesis
 
-  \vspace{5em}
-  \rule{8cm}{0.4pt}\\
-  Persona lectora
+  \vspace{1.7em}
+  \rule{7cm}{0.4pt}\\
+  Persona miembro del tribunal
 
-  \vspace{5em}
-  \rule{8cm}{0.4pt}\\
+  \vspace{1.7em}
+  \rule{7cm}{0.4pt}\\
+  Persona miembro del tribunal
+
+  \vspace{1.7em}
+  \rule{7cm}{0.4pt}\\
+  Persona miembro del tribunal
+
+  \vspace{1.7em}
+  \rule{7cm}{0.4pt}\\
+  Persona representante del posgrado
+
+  \vspace{1.7em}
+  \rule{7cm}{0.4pt}\\
   Persona autora
 \end{center}
 
 \clearpage
 \phantomsection
+\renewcommand{\contentsname}{Índice}
 \tableofcontents
-\addcontentsline{toc}{section}{Índice General}
+\addcontentsline{toc}{section}{Índice}
 
 \chapter*{Resumen}
 \phantomsection
@@ -142,17 +160,14 @@ corresponde a ninguna persona ni investigación real.
 
 Este documento pertenece a un corpus sintético reproducible. Su contenido no
 presenta resultados de una investigación real; únicamente ejercita una
-estructura académica válida con capítulos, secciones, figuras y cuadros.
+estructura académica válida en formato PDF como ejemplo de un trabajo final de
+graduación (TFG), con capítulos, secciones, figuras y tablas.
 
-\clearpage
-\phantomsection
-\listoftables
-\addcontentsline{toc}{section}{Índice de Cuadros}
+@@FOREIGN_ABSTRACT@@
 
-\clearpage
-\phantomsection
-\listoffigures
-\addcontentsline{toc}{section}{Índice de Figuras}
+@@LIST_OF_TABLES@@
+
+@@LIST_OF_FIGURES@@
 
 \chapter*{Lista de Abreviaturas}
 \phantomsection
@@ -171,20 +186,19 @@ estructura académica válida con capítulos, secciones, figuras y cuadros.
 
 @@BODY@@
 
-\appendix
-\chapter{Material complementario}
-
-Este apéndice demuestra la numeración alfabética disponible para material
-complementario. Su contenido también es completamente sintético.
-
 \clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliografía}
+\begingroup
 \footnotesize
-\singlespacing
 \begin{thebibliography}{9}
   \bibitem{referencia-sintetica}
   Autor de Ejemplo,
   \emph{Referencia sintética para validar una bibliografía},
   Editorial de Ejemplo, 2026.
 \end{thebibliography}
+\endgroup
+
+@@APPENDICES@@
 
 \end{document}

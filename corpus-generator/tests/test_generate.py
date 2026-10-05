@@ -23,7 +23,7 @@ def config_for_tests() -> GenerationConfig:
     return GenerationConfig(
         seed=42,
         year=2026,
-        min_chapters=2,
+        min_chapters=3,
         max_chapters=4,
         min_sections=1,
         max_sections=3,
@@ -83,6 +83,24 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(first["mutations"], [])
         self.assertEqual(first["layout"]["margins"]["inner_cm"], 3.5)
         self.assertEqual(first["layout"]["margins"]["outer_cm"], 2.75)
+        self.assertEqual(first["chapters"][0]["title"], "Introducción")
+        self.assertEqual(first["chapters"][-1]["title"], "Conclusiones")
+        self.assertEqual(
+            first["structure"]["body"]["chapter_roles"],
+            [
+                "introduction",
+                *(["development"] * (first["chapter_count"] - 2)),
+                "conclusions",
+            ],
+        )
+        self.assertEqual(
+            first["structure"]["presentation"]["list_of_tables"],
+            first["table_count"] > 0,
+        )
+        self.assertEqual(
+            first["structure"]["presentation"]["list_of_figures"],
+            first["figure_count"] > 0,
+        )
 
     def test_template_renders_without_unresolved_markers(self) -> None:
         rules = corpus.load_rules(generate.DEFAULT_RULES)
@@ -92,7 +110,75 @@ class GeneratorTests(unittest.TestCase):
         self.assertNotIn("@@", rendered)
         self.assertIn(r"\tableofcontents", rendered)
         self.assertIn(r"thesis\_0003", rendered)
-        self.assertEqual(rendered.count(r"\chapter{"), spec["chapter_count"] + 1)
+        self.assertEqual(
+            rendered.count(r"\chapter{"),
+            spec["chapter_count"]
+            + int(spec["structure"]["final"]["appendices"]),
+        )
+
+    def test_valid_sections_render_in_the_required_order(self) -> None:
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        spec = specification.generate_spec(config_for_tests(), 3, rules)
+        template = generate.DEFAULT_TEMPLATE.read_text(encoding="utf-8")
+        rendered = latex_renderer.render_thesis(template, spec)
+
+        ordered_fragments = [
+            "Universidad de Costa Rica",
+            r"\chapter*{Dedicatoria y agradecimientos}",
+            r"\chapter*{Hoja de Aprobación}",
+            r"\tableofcontents",
+            r"\chapter*{Resumen}",
+        ]
+        if spec["structure"]["presentation"]["foreign_abstract"]:
+            ordered_fragments.append(r"\chapter*{Abstract}")
+        if spec["structure"]["presentation"]["list_of_tables"]:
+            ordered_fragments.append(r"\listoftables")
+        if spec["structure"]["presentation"]["list_of_figures"]:
+            ordered_fragments.append(r"\listoffigures")
+        ordered_fragments.extend(
+            (
+                r"\chapter*{Lista de Abreviaturas}",
+                r"\chapter{Introducción}",
+                r"\chapter{Conclusiones}",
+                r"\begin{thebibliography}{9}",
+            )
+        )
+        if spec["structure"]["final"]["appendices"]:
+            ordered_fragments.append(r"\appendix")
+
+        positions = [rendered.index(fragment) for fragment in ordered_fragments]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(rendered.count(r"\rule{7cm}{0.4pt}"), 6)
+
+    def test_lists_are_rendered_only_when_their_elements_exist(self) -> None:
+        rules = corpus.load_rules(generate.DEFAULT_RULES)
+        template = generate.DEFAULT_TEMPLATE.read_text(encoding="utf-8")
+        empty_config = replace(
+            config_for_tests(),
+            min_figures=0,
+            max_figures=0,
+            min_tables=0,
+            max_tables=0,
+        )
+        populated_config = replace(
+            config_for_tests(),
+            min_figures=1,
+            max_figures=1,
+            min_tables=1,
+            max_tables=1,
+        )
+
+        empty = latex_renderer.render_thesis(
+            template, specification.generate_spec(empty_config, 1, rules)
+        )
+        populated = latex_renderer.render_thesis(
+            template, specification.generate_spec(populated_config, 1, rules)
+        )
+        self.assertNotIn(r"\listoftables", empty)
+        self.assertNotIn(r"\listoffigures", empty)
+        self.assertIn(r"\listoftables", populated)
+        self.assertIn(r"\listoffigures", populated)
+        self.assertIn(r"\setlength{\belowcaptionskip}{0.75em}", populated)
 
     def test_each_forced_mutation_has_the_expected_binary_label(self) -> None:
         expected_rule = {
@@ -153,9 +239,9 @@ class GeneratorTests(unittest.TestCase):
                     "--count",
                     "2",
                     "--min-chapters",
-                    "1",
+                    "3",
                     "--max-chapters",
-                    "1",
+                    "3",
                     "--min-sections",
                     "1",
                     "--max-sections",

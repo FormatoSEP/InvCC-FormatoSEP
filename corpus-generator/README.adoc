@@ -61,6 +61,21 @@ one PDF per thesis (`thesis_0001.pdf`, `thesis_0002.pdf`, ...) and one
 `ground_truth.csv` file. LaTeX sources, figures, logs, and build products are
 created temporarily and are not retained in the corpus.
 
+== Structure of valid theses
+
+Every valid thesis follows this order:
+
+. Presentation: title page; dedication and acknowledgments; approval page;
+  table of contents; Spanish abstract; optional foreign-language abstract;
+  conditional lists of tables and figures; and a list of abbreviations.
+. Body: introduction; one or more development chapters; and conclusions.
+. Final part: bibliography followed by optional appendices.
+
+The lists of tables and figures are generated only when the document contains
+their corresponding elements. The abbreviation list is present because the
+synthetic text uses the abbreviations PDF and TFG. Optional initial and final
+blank pages are currently omitted; they may be added to a physical version.
+
 == Controlled violations and ground truth
 
 Generate a corpus where 25% of the documents are valid and every other
