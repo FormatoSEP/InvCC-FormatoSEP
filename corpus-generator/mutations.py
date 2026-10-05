@@ -72,33 +72,13 @@ def group_combination(corpus_index: int) -> tuple[str, ...]:
     return GROUP_COMBINATIONS[(corpus_index - 1) % EXHAUSTIVE_COMBINATION_COUNT]
 
 
-def group_occurrence_index(group: str, corpus_index: int) -> int:
-    """Count earlier active occurrences of a group in the exhaustive sequence."""
-    completed_cycles, position = divmod(
-        corpus_index - 1, EXHAUSTIVE_COMBINATION_COUNT
-    )
-    occurrences_per_cycle = sum(
-        group in combination for combination in GROUP_COMBINATIONS
-    )
-    occurrences_before_position = sum(
-        group in combination for combination in GROUP_COMBINATIONS[:position]
-    )
-    return (
-        completed_cycles * occurrences_per_cycle
-        + occurrences_before_position
-    )
-
-
 def select_group_manifestation(
     group: str, selection_seed: int, corpus_index: int
 ) -> str:
-    """Select a reproducible, balanced manifestation for an active group."""
+    """Select a reproducible random manifestation for one document."""
     options = MUTATIONS_BY_GROUP[group]
-    occurrence = group_occurrence_index(group, corpus_index)
-    block, position = divmod(occurrence, len(options))
-    shuffled = list(options)
-    random.Random(f"{selection_seed}:{group}:{block}").shuffle(shuffled)
-    return shuffled[position]
+    rng = random.Random(f"{selection_seed}:{corpus_index}:{group}")
+    return rng.choice(options)
 
 
 def select_mutations(

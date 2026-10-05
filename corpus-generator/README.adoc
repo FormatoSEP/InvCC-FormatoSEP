@@ -94,10 +94,11 @@ violations. A subsequent wave uses different generated content while
 repeating the same four top-level combinations.
 
 When a group is active, exactly one of its concrete manifestations is chosen.
-The choice is seeded and balanced: each manifestation appears once before any
-of that group's manifestations repeats. For example, a margin violation is
-either `margin.inner.too_small` or `margin.outer.too_small`, never both in the
-same document.
+The choice is independently randomized for each document and group. It uses a
+stable internal seed, so separate executions reproduce the same corpus even
+though manifestations may repeat. For example, a margin violation is either
+`margin.inner.too_small` or `margin.outer.too_small`, never both in the same
+document.
 
 `ground_truth.csv` has one row per successfully generated PDF and exactly four
 columns: `document_id`, `violates_margin`, `violates_page_numbering`, and

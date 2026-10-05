@@ -15,7 +15,7 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 5
+GENERATOR_VERSION = 6
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
