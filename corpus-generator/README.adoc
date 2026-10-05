@@ -1,13 +1,14 @@
 = Synthetic thesis corpus generator
 
-This generator creates varied and reproducible synthetic theses. Each wave
-contains one valid thesis and one thesis for every implemented low-level
-error. It requires Python 3 and a LaTeX installation that provides `latexmk`
-and `pdflatex`. It has no third-party Python dependencies.
+Generates a reproducible corpus containing one valid synthetic thesis and one
+thesis for every implemented low-level error.
 
-== Python environment
+== Requirements
 
-Create and activate the local virtual environment:
+The generator requires Python 3 and a LaTeX installation that provides
+`latexmk` and `pdflatex`. It has no third-party Python dependencies.
+
+Create and activate the local environment:
 
 [source,shell]
 ----
@@ -15,93 +16,49 @@ python3 -m venv .venv
 source .venv/bin/activate
 ----
 
-No `pip install` step is required. The LaTeX commands `latexmk` and
-`pdflatex` must still be available on the system `PATH`.
-
-== Architecture
-
-The generator is split by responsibility:
-
-* `main.py`: command-line interface and argument validation.
-* `configuration.py`: typed generation configuration.
-* `corpus.py`: corpus orchestration and flat output management.
-* `specification.py`: deterministic content and layout specification.
-* `document_structure.py`: canonical ordered thesis blocks.
-* `latex_renderer.py`: ordered-block LaTeX rendering.
-* `assets.py`: deterministic synthetic PNG generation.
-* `compiler.py`: `latexmk` execution and PDF delivery.
-* `mutations.py`: controlled rule violations.
-* `ground_truth.py`: ground-truth CSV serialization.
-
 == Usage
 
-Generate one complete single-error wave:
+Generate one complete wave:
 
 [source,shell]
 ----
 python3 main.py
 ----
 
-Generate two waves:
+Use `--repeat` to generate additional waves with different reproducible
+content:
 
 [source,shell]
 ----
 python3 main.py --repeat 2
 ----
 
-`--repeat` is the only configurable parameter and defaults to `1`. Each
-repetition adds another complete wave with newly generated content, figures,
-tables, and optional sections. Generation remains reproducible.
+Each wave contains one valid thesis and one thesis per error listed in
+`errors.yaml`. Invalid theses contain exactly one error.
 
-The output directory is always `output/corpus/`. Each run replaces its
-previous contents. The directory is flat and contains only one PDF per thesis
-(`thesis_0001.pdf`, `thesis_0002.pdf`, ...) and one `ground_truth.csv` file.
-LaTeX sources, figures, logs, and build products are temporary and are not
-retained in the corpus.
+== Output
 
-== Structure of valid theses
+Every run replaces `output/corpus/`. The directory contains only the generated
+PDFs and `ground_truth.csv`; temporary LaTeX sources, figures, logs, and build
+products are discarded.
 
-Every valid thesis follows this order:
+The CSV contains the document ID, one binary column per top-level rule, and
+the exact low-level error ID. Binary values use `0` for a satisfied rule and
+`1` for a violated rule. The valid thesis has an empty error ID.
+
+== Valid thesis structure
+
+A valid thesis contains, in order:
 
 . Presentation: title page; dedication and acknowledgments; approval page;
   table of contents; Spanish abstract; optional foreign-language abstract;
   conditional lists of tables and figures; and a list of abbreviations.
-. Body: introduction; one or more development chapters; and conclusions.
+. Body: introduction; development; and conclusions.
 . Final part: bibliography followed by optional appendices.
 
-The lists of tables and figures are generated only when the document contains
-their corresponding elements. The abbreviation list is present because the
-synthetic text uses the abbreviations PDF and TFG. Optional initial and final
-blank pages are currently omitted; they may be added to a physical version.
-The foreign-language abstract is generated when its deterministic synthetic
-advisor recommendation requires it.
+Blank initial and final pages are optional and are not generated. Conditional
+error cases include the content needed to make their violation real, such as
+tables for a missing table list or appendices for an invalid final-part order.
 
-== Controlled violations and ground truth
-
-Each wave currently generates 23 documents: one valid thesis followed by one
-thesis for each of the 22 implemented low-level errors. No document combines
-multiple errors. A subsequent wave repeats the same case catalog with newly
-randomized, reproducible content.
-
-Conditional cases generate the content needed to make their error real. For
-example, the missing table-list case contains tables, the missing figure-list
-case contains figures, and the wrong final-order case contains appendices.
-
-`ground_truth.csv` has one row per successfully generated PDF and exactly five
-columns: `document_id`, `violates_margin`, `violates_page_numbering`,
-`violates_structure`, and `violation_ids`. The ID maps directly to
-`<document_id>.pdf`; it is not a path.
-Violation columns use `0` for a rule that is not broken and `1` for a broken
-rule. `violation_ids` contains exactly one low-level error ID for invalid PDFs
-and is empty for valid PDFs.
-
-The complete catalog of currently implemented violations is maintained in
-`errors.yaml`. Its nested keys form each violation ID; for example,
-`margin` → `inner` → `too_small` represents `margin.inner.too_small`.
-
-Exactly one mutation is applied to each invalid document. Content remains
-independently randomized and reproducible for every thesis.
-
-The valid layout and mutation thresholds come from `rules.json`.
-Compilation failures are printed to standard error, omitted from the ground
-truth, and return a nonzero exit status.
+`errors.yaml` is the human-readable catalog of implemented errors. The valid
+layout and mutation thresholds come from `rules.json`.

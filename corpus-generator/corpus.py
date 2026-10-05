@@ -10,7 +10,6 @@ import tempfile
 
 from assets import write_synthetic_png
 from compiler import compile_thesis
-from configuration import GenerationConfig
 from ground_truth import row_from_metadata, write_csv as write_ground_truth_csv
 from latex_renderer import render_thesis
 from mutations import GENERATION_CASES
@@ -21,11 +20,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = PROJECT_ROOT / "synthetic_template" / "thesis_template.tex"
 DEFAULT_RULES = PROJECT_ROOT / "rules.json"
 DEFAULT_OUTPUT = PROJECT_ROOT / "output" / "corpus"
-
-
-def load_rules(path: Path) -> dict:
-    """Load the JSON rules used to construct a valid base layout."""
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def prepare_output_directory(output_dir: Path) -> None:
@@ -52,22 +46,19 @@ def generate_corpus(
     rules_path: Path = DEFAULT_RULES,
 ) -> int:
     """Generate all single-error cases for the requested number of waves."""
-    count = repeat * len(GENERATION_CASES)
+    cases = GENERATION_CASES * repeat
+    total = len(cases)
     prepare_output_directory(output_dir)
     template = template_path.read_text(encoding="utf-8")
-    rules = load_rules(rules_path)
-    config = GenerationConfig()
+    rules = json.loads(rules_path.read_text(encoding="utf-8"))
     ground_truth_path = output_dir / "ground_truth.csv"
     ground_truth_rows: list[dict] = []
-    write_ground_truth_csv(ground_truth_path, ground_truth_rows)
     failures: list[str] = []
 
-    cases = GENERATION_CASES * repeat
     for position, mutation_id in enumerate(cases, 1):
-        corpus_index = position
-        spec = generate_spec(config, corpus_index, rules, mutation_id)
+        spec = generate_spec(position, rules, mutation_id)
         output_pdf = output_dir / f"{spec['id']}.pdf"
-        print(f"[{position}/{count}] {spec['id']}: compiling...", flush=True)
+        print(f"[{position}/{total}] {spec['id']}: compiling...", flush=True)
         with tempfile.TemporaryDirectory(prefix=f"{spec['id']}-") as directory:
             document_dir = Path(directory)
             figures_dir = document_dir / "figures"
@@ -85,17 +76,17 @@ def generate_corpus(
 
         if success:
             ground_truth_rows.append(row_from_metadata(spec))
-            write_ground_truth_csv(ground_truth_path, ground_truth_rows)
-            print(f"[{position}/{count}] {spec['id']}: OK", flush=True)
+            print(f"[{position}/{total}] {spec['id']}: OK", flush=True)
         else:
             failures.append(spec["id"])
             log_tail = "\n".join(log.splitlines()[-20:])
             print(
-                f"[{position}/{count}] {spec['id']}: FAILED\n{log_tail}",
+                f"[{position}/{total}] {spec['id']}: FAILED\n{log_tail}",
                 file=sys.stderr,
                 flush=True,
             )
 
+    write_ground_truth_csv(ground_truth_path, ground_truth_rows)
     if failures:
         print(
             "Corpus generation was not fully successful. Failed IDs: "

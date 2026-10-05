@@ -5,14 +5,22 @@ from __future__ import annotations
 import hashlib
 import random
 
-from configuration import GenerationConfig
+import document_structure as structure
 from document_structure import make_valid_structure
 from mutations import (
-    apply_mutations,
-    labels_for,
+    STRUCTURE_ORDER_TARGETS,
+    STRUCTURE_REMOVALS,
+    apply_mutation,
     make_valid_layout,
-    mutation_is_applicable,
 )
+
+GLOBAL_SEED = 0
+YEAR = 2026
+CHAPTER_RANGE = (3, 5)
+SECTION_RANGE = (2, 4)
+PARAGRAPH_RANGE = (2, 5)
+FIGURE_RANGE = (0, 4)
+TABLE_RANGE = (0, 4)
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -41,11 +49,6 @@ def stable_seed(*parts: object) -> int:
     return int.from_bytes(hashlib.sha256(material).digest()[:8], "big")
 
 
-def local_seed(global_seed: int, corpus_index: int) -> int:
-    """Derive a reproducible per-thesis seed from the global seed and index."""
-    return stable_seed("thesis", global_seed, corpus_index)
-
-
 def distributed_slots(
     count: int, section_slots: list[tuple[int, int]], rng: random.Random
 ) -> list[tuple[int, int]]:
@@ -59,36 +62,31 @@ def distributed_slots(
 
 
 def generate_spec(
-    config: GenerationConfig,
     corpus_index: int,
     rules: dict,
     mutation_id: str | None = None,
 ) -> dict:
     """Build one deterministic valid or singly mutated thesis specification."""
-    thesis_seed = local_seed(config.seed, corpus_index)
+    thesis_seed = stable_seed("thesis", GLOBAL_SEED, corpus_index)
     content_seed = stable_seed(thesis_seed, "content")
-    mutation_seed = stable_seed(config.seed, "mutation-selection")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
     optional_structure_rng = random.Random(
         stable_seed(content_seed, "optional-structure")
     )
     advisor_recommends_foreign_abstract = optional_structure_rng.random() < 0.5
     include_appendices = optional_structure_rng.random() < 0.5
-    if mutation_id == "structure.presentation.foreign_abstract.missing":
+    removed_block = STRUCTURE_REMOVALS.get(mutation_id, (None, None))[1]
+    if removed_block == structure.FOREIGN_ABSTRACT:
         advisor_recommends_foreign_abstract = True
-    if mutation_id == "structure.final.order.wrong":
+    if STRUCTURE_ORDER_TARGETS.get(mutation_id) == "final":
         include_appendices = True
 
-    chapter_count = structure_rng.randint(
-        config.min_chapters, config.max_chapters
-    )
+    chapter_count = structure_rng.randint(*CHAPTER_RANGE)
     chapters: list[dict] = []
     section_slots: list[tuple[int, int]] = []
 
     for chapter_number in range(1, chapter_count + 1):
-        section_count = structure_rng.randint(
-            config.min_sections, config.max_sections
-        )
+        section_count = structure_rng.randint(*SECTION_RANGE)
         if chapter_number == 1:
             chapter_role = "introduction"
             chapter_title = "Introducción"
@@ -108,9 +106,7 @@ def generate_spec(
             "sections": [],
         }
         for section_number in range(1, section_count + 1):
-            paragraph_count = structure_rng.randint(
-                config.min_paragraphs, config.max_paragraphs
-            )
+            paragraph_count = structure_rng.randint(*PARAGRAPH_RANGE)
             paragraph_items = [
                 {
                     "type": "paragraph",
@@ -144,13 +140,11 @@ def generate_spec(
             section_slots.append((chapter_number, section_number))
         chapters.append(chapter)
 
-    figure_count = structure_rng.randint(
-        config.min_figures, config.max_figures
-    )
-    table_count = structure_rng.randint(config.min_tables, config.max_tables)
-    if mutation_id == "structure.presentation.list_of_figures.missing":
+    figure_count = structure_rng.randint(*FIGURE_RANGE)
+    table_count = structure_rng.randint(*TABLE_RANGE)
+    if removed_block == structure.LIST_OF_FIGURES:
         figure_count = max(1, figure_count)
-    if mutation_id == "structure.presentation.list_of_tables.missing":
+    if removed_block == structure.LIST_OF_TABLES:
         table_count = max(1, table_count)
 
     placement_rng = random.Random(stable_seed(content_seed, "placement"))
@@ -211,44 +205,24 @@ def generate_spec(
         has_figures=figure_count > 0,
         include_appendices=include_appendices,
     )
-    mutation_ids = () if mutation_id is None else (mutation_id,)
-    if mutation_id is not None and not mutation_is_applicable(
-        mutation_id, base_structure
-    ):
-        raise ValueError(f"Mutation is not applicable: {mutation_id}")
-    layout, structure, mutations = apply_mutations(
-        base_layout,
-        base_structure,
-        mutation_ids,
-        selection_seed=mutation_seed,
-        corpus_index=corpus_index,
-    )
+    if mutation_id is not None:
+        apply_mutation(
+            base_layout,
+            base_structure,
+            mutation_id,
+            seed=thesis_seed,
+        )
 
     thesis_id = f"thesis_{corpus_index:04d}"
     return {
         "id": thesis_id,
-        "corpus_index": corpus_index,
-        "seed": thesis_seed,
-        "content_seed": content_seed,
-        "mutation_seed": mutation_seed,
         "title": f"Tesis sintética reproducible {corpus_index:04d}",
         "author": f"Autor Sintético {corpus_index:04d}",
-        "year": config.year,
-        "chapter_count": chapter_count,
-        "sections_per_chapter": [
-            len(chapter["sections"]) for chapter in chapters
-        ],
-        "paragraphs_per_section": [
-            [section["paragraphs"] for section in chapter["sections"]]
-            for chapter in chapters
-        ],
-        "figure_count": figure_count,
-        "table_count": table_count,
+        "year": YEAR,
         "chapters": chapters,
         "figures": figures,
         "tables": tables,
-        "structure": structure,
-        "layout": layout,
-        "mutations": mutations,
-        "labels": labels_for(mutations),
+        "structure": base_structure,
+        "layout": base_layout,
+        "violation_id": mutation_id,
     }

@@ -17,14 +17,14 @@ CSV_FIELDS = (
 
 def row_from_metadata(metadata: dict) -> dict:
     """Convert one thesis specification into a ground-truth CSV row."""
-    labels = metadata["labels"]
-    violation_ids = ";".join(item["id"] for item in metadata["mutations"])
+    violation_id = metadata["violation_id"] or ""
+    group = violation_id.partition(".")[0]
     return {
         "document_id": metadata["id"],
-        "violates_margin": labels["margin"],
-        "violates_page_numbering": labels["page_numbering"],
-        "violates_structure": labels["structure"],
-        "violation_ids": violation_ids,
+        "violates_margin": int(group == "margin"),
+        "violates_page_numbering": int(group == "numbering"),
+        "violates_structure": int(group == "structure"),
+        "violation_ids": violation_id,
     }
 
 
