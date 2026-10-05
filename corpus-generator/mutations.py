@@ -5,6 +5,8 @@ from __future__ import annotations
 from copy import deepcopy
 import random
 
+import document_structure as structure
+
 
 MUTATIONS_BY_GROUP = {
     "margin": (
@@ -16,6 +18,44 @@ MUTATIONS_BY_GROUP = {
         "numbering.preliminary.wrong_style",
         "numbering.main.wrong_position",
     ),
+    "structure": (
+        "structure.presentation.title_page.missing",
+        "structure.presentation.dedication_acknowledgments.missing",
+        "structure.presentation.approval_page.missing",
+        "structure.presentation.table_of_contents.missing",
+        "structure.presentation.spanish_abstract.missing",
+        "structure.body.introduction.missing",
+        "structure.body.development.missing",
+        "structure.body.conclusions.missing",
+        "structure.final.bibliography.missing",
+    ),
+}
+
+STRUCTURE_REMOVALS = {
+    "structure.presentation.title_page.missing": (
+        "presentation",
+        structure.TITLE_PAGE,
+    ),
+    "structure.presentation.dedication_acknowledgments.missing": (
+        "presentation",
+        structure.DEDICATION_ACKNOWLEDGMENTS,
+    ),
+    "structure.presentation.approval_page.missing": (
+        "presentation",
+        structure.APPROVAL_PAGE,
+    ),
+    "structure.presentation.table_of_contents.missing": (
+        "presentation",
+        structure.TABLE_OF_CONTENTS,
+    ),
+    "structure.presentation.spanish_abstract.missing": (
+        "presentation",
+        structure.SPANISH_ABSTRACT,
+    ),
+    "structure.body.introduction.missing": ("body", structure.INTRODUCTION),
+    "structure.body.development.missing": ("body", structure.DEVELOPMENT),
+    "structure.body.conclusions.missing": ("body", structure.CONCLUSIONS),
+    "structure.final.bibliography.missing": ("final", structure.BIBLIOGRAPHY),
 }
 
 ERROR_GROUPS = tuple(MUTATIONS_BY_GROUP)
@@ -92,14 +132,17 @@ def select_mutations(
 
 
 def apply_mutations(
-    layout: dict, mutation_ids: tuple[str, ...]
-) -> tuple[dict, list[dict]]:
-    mutated = deepcopy(layout)
+    layout: dict,
+    document_structure: dict,
+    mutation_ids: tuple[str, ...],
+) -> tuple[dict, dict, list[dict]]:
+    mutated_layout = deepcopy(layout)
+    mutated_structure = deepcopy(document_structure)
     records: list[dict] = []
 
     for mutation_id in mutation_ids:
-        margins = mutated["margins"]
-        numbering = mutated["numbering"]
+        margins = mutated_layout["margins"]
+        numbering = mutated_layout["numbering"]
 
         if mutation_id == "margin.inner.too_small":
             expected = margins["inner_cm"]
@@ -155,12 +198,27 @@ def apply_mutations(
                 "expected": {"position": expected},
                 "actual": {"position": numbering["main_position"]},
             }
+        elif mutation_id in STRUCTURE_REMOVALS:
+            section, block_id = STRUCTURE_REMOVALS[mutation_id]
+            if block_id not in mutated_structure[section]:
+                raise ValueError(
+                    f"Cannot remove absent structure block: {block_id}"
+                )
+            mutated_structure[section].remove(block_id)
+            record = {
+                "id": mutation_id,
+                "rule": "structure",
+                "subrule": f"{section}.{block_id}",
+                "scope": section,
+                "expected": {"present": True},
+                "actual": {"present": False},
+            }
         else:
             raise ValueError(f"Unknown mutation: {mutation_id}")
 
         records.append(record)
 
-    return mutated, records
+    return mutated_layout, mutated_structure, records
 
 
 def labels_for(mutations: list[dict]) -> dict[str, int]:
@@ -168,4 +226,5 @@ def labels_for(mutations: list[dict]) -> dict[str, int]:
     return {
         "margin": int("margin" in violated_rules),
         "page_numbering": int("page_numbering" in violated_rules),
+        "structure": int("structure" in violated_rules),
     }

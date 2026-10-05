@@ -16,7 +16,7 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 7
+GENERATOR_VERSION = 8
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -201,17 +201,20 @@ def generate_spec(
             order_rng.shuffle(section["items"])
 
     base_layout = make_valid_layout(rules)
-    mutation_ids = select_mutations(
-        mutation_seed,
-        corpus_index,
-    )
-    layout, mutations = apply_mutations(base_layout, mutation_ids)
-
-    structure = make_valid_structure(
+    base_structure = make_valid_structure(
         include_foreign_abstract=include_foreign_abstract,
         has_tables=table_count > 0,
         has_figures=figure_count > 0,
         include_appendices=include_appendices,
+    )
+    mutation_ids = select_mutations(
+        mutation_seed,
+        corpus_index,
+    )
+    layout, structure, mutations = apply_mutations(
+        base_layout,
+        base_structure,
+        mutation_ids,
     )
 
     thesis_id = f"thesis_{corpus_index:04d}"

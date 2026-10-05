@@ -11,3 +11,26 @@ numbering:
     - wrong_style
   main:
     - wrong_position
+
+structure:
+  presentation:
+    title_page:
+      - missing
+    dedication_acknowledgments:
+      - missing
+    approval_page:
+      - missing
+    table_of_contents:
+      - missing
+    spanish_abstract:
+      - missing
+  body:
+    introduction:
+      - missing
+    development:
+      - missing
+    conclusions:
+      - missing
+  final:
+    bibliography:
+      - missing

@@ -10,6 +10,7 @@ CSV_FIELDS = (
     "document_id",
     "violates_margin",
     "violates_page_numbering",
+    "violates_structure",
     "violation_ids",
 )
 
@@ -21,6 +22,7 @@ def row_from_metadata(metadata: dict) -> dict:
         "document_id": metadata["id"],
         "violates_margin": labels["margin"],
         "violates_page_numbering": labels["page_numbering"],
+        "violates_structure": labels["structure"],
         "violation_ids": violation_ids,
     }
 

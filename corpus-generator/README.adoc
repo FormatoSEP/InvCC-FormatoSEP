@@ -77,33 +77,39 @@ blank pages are currently omitted; they may be added to a physical version.
 
 == Controlled violations and ground truth
 
-Each wave generates four documents covering every combination of the two
-current top-level groups, `margin` and `numbering`:
+Each wave generates eight documents covering every combination of the three
+current top-level groups, `margin`, `numbering`, and `structure`:
 
-[cols="1,1,1"]
+[cols="1,1,1,1"]
 |===
-|Case |Margin |Page numbering
+|Case |Margin |Page numbering |Structure
 
-|Valid |0 |0
-|Margin only |1 |0
-|Page numbering only |0 |1
-|Both |1 |1
+|Valid |0 |0 |0
+|Margin only |1 |0 |0
+|Page numbering only |0 |1 |0
+|Margin and page numbering |1 |1 |0
+|Structure only |0 |0 |1
+|Margin and structure |1 |0 |1
+|Page numbering and structure |0 |1 |1
+|All three |1 |1 |1
 |===
 
-Every block of four shares the same generated content and differs only in its
+Every block of eight shares the same generated content and differs only in its
 violations. A subsequent wave uses different generated content while
-repeating the same four top-level combinations.
+repeating the same eight top-level combinations.
 
 When a group is active, exactly one of its concrete manifestations is chosen.
 The choice is independently randomized for each document and group. It uses a
 stable internal seed, so separate executions reproduce the same corpus even
 though manifestations may repeat. For example, a margin violation is either
 `margin.inner.too_small` or `margin.outer.too_small`, never both in the same
-document.
+document. A structure violation omits exactly one mandatory title,
+preliminary, body, or final block.
 
-`ground_truth.csv` has one row per successfully generated PDF and exactly four
-columns: `document_id`, `violates_margin`, `violates_page_numbering`, and
-`violation_ids`. The ID maps directly to `<document_id>.pdf`; it is not a path.
+`ground_truth.csv` has one row per successfully generated PDF and exactly five
+columns: `document_id`, `violates_margin`, `violates_page_numbering`,
+`violates_structure`, and `violation_ids`. The ID maps directly to
+`<document_id>.pdf`; it is not a path.
 Violation columns use `0` for a rule that is not broken and `1` for a broken
 rule. `violation_ids` records the exact violations and is empty for valid PDFs.
 
@@ -113,7 +119,7 @@ The complete catalog of currently implemented violations is maintained in
 
 At most one manifestation from each top-level group is applied to a document.
 Consequently, `violation_ids` may contain multiple semicolon-separated IDs.
-Content generation and mutation selection remain independent; the four
+Content generation and mutation selection remain independent; the eight
 documents in an exhaustive cycle have identical chapters, paragraphs,
 figures, tables, and optional sections.
 
