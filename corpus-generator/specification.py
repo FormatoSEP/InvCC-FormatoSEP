@@ -7,14 +7,15 @@ import random
 
 from configuration import GenerationConfig
 from mutations import (
-    apply_mutation,
+    EXHAUSTIVE_COMBINATION_COUNT,
+    apply_mutations,
     labels_for,
     make_valid_layout,
-    select_mutation,
+    select_mutations,
 )
 
 
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 5
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -63,8 +64,13 @@ def generate_spec(
     config: GenerationConfig, corpus_index: int, rules: dict
 ) -> dict:
     thesis_seed = local_seed(config.seed, corpus_index)
-    content_seed = stable_seed(thesis_seed, "content")
-    mutation_seed = stable_seed(thesis_seed, "mutation")
+    content_index = (
+        (corpus_index - 1) // EXHAUSTIVE_COMBINATION_COUNT
+    ) + 1
+    content_seed = stable_seed(
+        local_seed(config.seed, content_index), "content"
+    )
+    mutation_seed = stable_seed(config.seed, "mutation-selection")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
     optional_structure_rng = random.Random(
         stable_seed(content_seed, "optional-structure")
@@ -194,13 +200,11 @@ def generate_spec(
             order_rng.shuffle(section["items"])
 
     base_layout = make_valid_layout(rules)
-    mutation_id = select_mutation(
-        config.profile,
-        config.valid_ratio,
-        config.mutation_id,
+    mutation_ids = select_mutations(
         mutation_seed,
+        corpus_index,
     )
-    layout, mutations = apply_mutation(base_layout, mutation_id)
+    layout, mutations = apply_mutations(base_layout, mutation_ids)
 
     structure = {
         "presentation": {

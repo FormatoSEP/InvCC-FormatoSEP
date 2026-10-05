@@ -1,10 +1,10 @@
 = Synthetic thesis corpus generator
 
 This generator creates varied and reproducible synthetic theses. By default,
-all documents follow the configured rules; the mixed profile introduces one
-controlled margin or page-numbering violation in selected documents. It
-requires Python 3 and a LaTeX installation that provides `latexmk` and
-`pdflatex`. It has no third-party Python dependencies.
+it exhaustively covers every combination of the top-level error groups while
+selecting one concrete manifestation per active group. It requires Python 3
+and a LaTeX installation that provides `latexmk` and `pdflatex`. It has no
+third-party Python dependencies.
 
 == Python environment
 
@@ -35,31 +35,29 @@ The generator is split by responsibility:
 
 == Usage
 
-Generate a small corpus:
+Generate one complete wave of error combinations:
 
 [source,shell]
 ----
-python3 generate.py --count 5 --seed 42
+python3 generate.py
 ----
 
-Configure the structural ranges explicitly:
+Generate two waves:
 
 [source,shell]
 ----
-python3 generate.py \
-  --count 100 \
-  --min-chapters 3 --max-chapters 8 \
-  --min-sections 2 --max-sections 5 \
-  --min-paragraphs 2 --max-paragraphs 8 \
-  --min-figures 0 --max-figures 10 \
-  --min-tables 0 --max-tables 10 \
-  --seed 42
+python3 generate.py --repeat 2
 ----
 
-The default output directory is `output/corpus/`. It is flat and contains only
-one PDF per thesis (`thesis_0001.pdf`, `thesis_0002.pdf`, ...) and one
-`ground_truth.csv` file. LaTeX sources, figures, logs, and build products are
-created temporarily and are not retained in the corpus.
+`--repeat` is the only configurable parameter and defaults to `1`. Each
+repetition adds another complete wave with newly generated content, figures,
+tables, and optional sections. Generation remains reproducible.
+
+The output directory is always `output/corpus/`. Each run replaces its
+previous contents. The directory is flat and contains only one PDF per thesis
+(`thesis_0001.pdf`, `thesis_0002.pdf`, ...) and one `ground_truth.csv` file.
+LaTeX sources, figures, logs, and build products are temporary and are not
+retained in the corpus.
 
 == Structure of valid theses
 
@@ -78,13 +76,28 @@ blank pages are currently omitted; they may be added to a physical version.
 
 == Controlled violations and ground truth
 
-Generate a corpus where 25% of the documents are valid and every other
-document contains one reproducibly selected violation:
+Each wave generates four documents covering every combination of the two
+current top-level groups, `margin` and `numbering`:
 
-[source,shell]
-----
-python3 generate.py --count 100 --seed 42 --profile mixed --valid-ratio 0.25
-----
+[cols="1,1,1"]
+|===
+|Case |Margin |Page numbering
+
+|Valid |0 |0
+|Margin only |1 |0
+|Page numbering only |0 |1
+|Both |1 |1
+|===
+
+Every block of four shares the same generated content and differs only in its
+violations. A subsequent wave uses different generated content while
+repeating the same four top-level combinations.
+
+When a group is active, exactly one of its concrete manifestations is chosen.
+The choice is seeded and balanced: each manifestation appears once before any
+of that group's manifestations repeats. For example, a margin violation is
+either `margin.inner.too_small` or `margin.outer.too_small`, never both in the
+same document.
 
 `ground_truth.csv` has one row per successfully generated PDF and exactly four
 columns: `document_id`, `violates_margin`, `violates_page_numbering`, and
@@ -96,40 +109,12 @@ The complete catalog of currently implemented violations is maintained in
 `errors.yaml`. Its nested keys form each violation ID; for example,
 `margin` → `inner` → `too_small` represents `margin.inner.too_small`.
 
-For diagnosis or fixtures, force one mutation (or force a valid document)
-across the requested corpus:
-
-[source,shell]
-----
-python3 generate.py --count 1 --mutation-id numbering.main.wrong_position
-python3 generate.py --count 1 --mutation-id none
-----
-
-At most one mutation is applied to each document in this first version, so a
-positive label has a single known cause. Content generation and mutation
-selection use separate deterministic seeds; changing the mutation does not
-change chapters, paragraphs, figures, or tables.
+At most one manifestation from each top-level group is applied to a document.
+Consequently, `violation_ids` may contain multiple semicolon-separated IDs.
+Content generation and mutation selection remain independent; the four
+documents in an exhaustive cycle have identical chapters, paragraphs,
+figures, tables, and optional sections.
 
 The valid layout and mutation thresholds come from `rules.json`.
-
-Each thesis seed is the unsigned integer represented by the first eight bytes
-of SHA-256 over `thesis:<global-seed>:<corpus-index>`. To regenerate a
-particular index in a separate directory, use:
-
-[source,shell]
-----
-python3 generate.py \
-  --count 1 --start-index 37 --seed 42 \
-  --output-dir output/thesis_0037
-----
-
-The generator refuses to replace a non-empty output directory unless
-`--overwrite` is supplied. Compilation failures are printed to standard error,
-omitted from the ground truth, and return a nonzero exit status.
-
-== Tests
-
-[source,shell]
-----
-python3 -m unittest discover -s tests -v
-----
+Compilation failures are printed to standard error, omitted from the ground
+truth, and return a nonzero exit status.
