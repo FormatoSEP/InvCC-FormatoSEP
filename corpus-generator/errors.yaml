@@ -1,0 +1,13 @@
+margin:
+  inner:
+    - too_small
+  outer:
+    - too_small
+
+numbering:
+  title:
+    - visible
+  preliminary:
+    - wrong_style
+  main:
+    - wrong_position

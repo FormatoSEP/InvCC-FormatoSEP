@@ -15,6 +15,7 @@ from configuration import GenerationConfig
 import generate
 import ground_truth
 import latex_renderer
+import mutations
 import specification
 
 
@@ -39,6 +40,27 @@ def config_for_tests() -> GenerationConfig:
 
 
 class GeneratorTests(unittest.TestCase):
+    def test_error_catalog_matches_implemented_mutations(self) -> None:
+        path_parts: list[str] = []
+        catalog_ids: list[str] = []
+        for line in (PROJECT_ROOT / "errors.yaml").read_text(
+            encoding="utf-8"
+        ).splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            level = (len(line) - len(line.lstrip())) // 2
+            if stripped.startswith("- "):
+                catalog_ids.append(
+                    ".".join((*path_parts[:level], stripped[2:]))
+                )
+                continue
+            self.assertTrue(stripped.endswith(":"))
+            del path_parts[level:]
+            path_parts.append(stripped[:-1])
+
+        self.assertEqual(tuple(catalog_ids), mutations.MUTATION_IDS)
+
     def test_local_seed_is_stable_and_index_specific(self) -> None:
         self.assertEqual(
             specification.local_seed(42, 7), specification.local_seed(42, 7)

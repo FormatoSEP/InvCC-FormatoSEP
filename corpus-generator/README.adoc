@@ -77,13 +77,9 @@ columns: `document_id`, `violates_margin`, `violates_page_numbering`, and
 Violation columns use `0` for a rule that is not broken and `1` for a broken
 rule. `violation_ids` records the exact violations and is empty for valid PDFs.
 
-The initial mutation catalog contains:
-
-* `margin.inner.too_small`
-* `margin.outer.too_small`
-* `numbering.title.visible`
-* `numbering.preliminary.wrong_style`
-* `numbering.main.wrong_position`
+The complete catalog of currently implemented violations is maintained in
+`errors.yaml`. Its nested keys form each violation ID; for example,
+`margin` → `inner` → `too_small` represents `margin.inner.too_small`.
 
 For diagnosis or fixtures, force one mutation (or force a valid document)
 across the requested corpus:
