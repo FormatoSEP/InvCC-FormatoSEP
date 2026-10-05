@@ -19,6 +19,10 @@ MUTATIONS_BY_GROUP = {
         "numbering.main.wrong_position",
     ),
     "structure": (
+        "structure.order.wrong",
+        "structure.presentation.order.wrong",
+        "structure.body.order.wrong",
+        "structure.final.order.wrong",
         "structure.presentation.title_page.missing",
         "structure.presentation.dedication_acknowledgments.missing",
         "structure.presentation.approval_page.missing",
@@ -56,6 +60,13 @@ STRUCTURE_REMOVALS = {
     "structure.body.development.missing": ("body", structure.DEVELOPMENT),
     "structure.body.conclusions.missing": ("body", structure.CONCLUSIONS),
     "structure.final.bibliography.missing": ("final", structure.BIBLIOGRAPHY),
+}
+
+STRUCTURE_ORDER_TARGETS = {
+    "structure.order.wrong": "part_order",
+    "structure.presentation.order.wrong": "presentation",
+    "structure.body.order.wrong": "body",
+    "structure.final.order.wrong": "final",
 }
 
 ERROR_GROUPS = tuple(MUTATIONS_BY_GROUP)
@@ -113,28 +124,68 @@ def group_combination(corpus_index: int) -> tuple[str, ...]:
 
 
 def select_group_manifestation(
-    group: str, selection_seed: int, corpus_index: int
+    group: str,
+    selection_seed: int,
+    corpus_index: int,
+    document_structure: dict,
 ) -> str:
     """Select a reproducible random manifestation for one document."""
-    options = MUTATIONS_BY_GROUP[group]
+    options = tuple(
+        mutation_id
+        for mutation_id in MUTATIONS_BY_GROUP[group]
+        if mutation_is_applicable(mutation_id, document_structure)
+    )
+    if not options:
+        raise ValueError(f"No applicable mutations for group: {group}")
     rng = random.Random(f"{selection_seed}:{corpus_index}:{group}")
     return rng.choice(options)
+
+
+def mutation_is_applicable(
+    mutation_id: str, document_structure: dict
+) -> bool:
+    target = STRUCTURE_ORDER_TARGETS.get(mutation_id)
+    return target is None or len(document_structure[target]) > 1
 
 
 def select_mutations(
     selection_seed: int,
     corpus_index: int,
+    document_structure: dict,
 ) -> tuple[str, ...]:
     return tuple(
-        select_group_manifestation(group, selection_seed, corpus_index)
+        select_group_manifestation(
+            group,
+            selection_seed,
+            corpus_index,
+            document_structure,
+        )
         for group in group_combination(corpus_index)
     )
+
+
+def shuffled_order(
+    values: list[str], selection_seed: int, corpus_index: int, mutation_id: str
+) -> list[str]:
+    """Return a deterministic permutation that differs from the input."""
+    if len(values) < 2:
+        raise ValueError(f"Cannot reorder fewer than two blocks: {mutation_id}")
+    shuffled = values.copy()
+    rng = random.Random(
+        f"{selection_seed}:{corpus_index}:{mutation_id}:block-order"
+    )
+    while shuffled == values:
+        rng.shuffle(shuffled)
+    return shuffled
 
 
 def apply_mutations(
     layout: dict,
     document_structure: dict,
     mutation_ids: tuple[str, ...],
+    *,
+    selection_seed: int,
+    corpus_index: int,
 ) -> tuple[dict, dict, list[dict]]:
     mutated_layout = deepcopy(layout)
     mutated_structure = deepcopy(document_structure)
@@ -212,6 +263,25 @@ def apply_mutations(
                 "scope": section,
                 "expected": {"present": True},
                 "actual": {"present": False},
+            }
+        elif mutation_id in STRUCTURE_ORDER_TARGETS:
+            target = STRUCTURE_ORDER_TARGETS[mutation_id]
+            expected = mutated_structure[target].copy()
+            mutated_structure[target] = shuffled_order(
+                expected,
+                selection_seed,
+                corpus_index,
+                mutation_id,
+            )
+            scope = "document" if target == "part_order" else target
+            subrule = "order" if target == "part_order" else f"{target}.order"
+            record = {
+                "id": mutation_id,
+                "rule": "structure",
+                "subrule": subrule,
+                "scope": scope,
+                "expected": {"order": expected},
+                "actual": {"order": mutated_structure[target].copy()},
             }
         else:
             raise ValueError(f"Unknown mutation: {mutation_id}")

@@ -16,7 +16,7 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 8
+GENERATOR_VERSION = 9
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -210,11 +210,14 @@ def generate_spec(
     mutation_ids = select_mutations(
         mutation_seed,
         corpus_index,
+        base_structure,
     )
     layout, structure, mutations = apply_mutations(
         base_layout,
         base_structure,
         mutation_ids,
+        selection_seed=mutation_seed,
+        corpus_index=corpus_index,
     )
 
     thesis_id = f"thesis_{corpus_index:04d}"

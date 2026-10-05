@@ -382,6 +382,22 @@ def render_final(spec: dict) -> str:
     )
 
 
+def render_document(spec: dict) -> str:
+    renderers = {
+        "presentation": lambda: render_presentation(spec),
+        "body": lambda: render_body(spec),
+        "final": lambda: render_final(spec),
+    }
+    blocks: list[str] = []
+    for part in spec["structure"]["part_order"]:
+        try:
+            renderer = renderers[part]
+        except KeyError as error:
+            raise ValueError(f"Unknown thesis part: {part}") from error
+        blocks.append(renderer())
+    return "\n\n".join(blocks)
+
+
 def latex_escape(value: object) -> str:
     replacements = {
         "\\": r"\textbackslash{}",
@@ -457,9 +473,7 @@ def render_thesis(template: str, spec: dict) -> str:
         "@@PRELIMINARY_NUMBERING_STYLE@@": latex_numbering_style(
             numbering["preliminary_style"]
         ),
-        "@@PRESENTATION@@": render_presentation(spec),
-        "@@BODY@@": render_body(spec),
-        "@@FINAL@@": render_final(spec),
+        "@@DOCUMENT@@": render_document(spec),
     }
     rendered = template
     for marker, value in replacements.items():

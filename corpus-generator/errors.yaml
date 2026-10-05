@@ -13,7 +13,11 @@ numbering:
     - wrong_position
 
 structure:
+  order:
+    - wrong
   presentation:
+    order:
+      - wrong
     title_page:
       - missing
     dedication_acknowledgments:
@@ -25,6 +29,8 @@ structure:
     spanish_abstract:
       - missing
   body:
+    order:
+      - wrong
     introduction:
       - missing
     development:
@@ -32,5 +38,7 @@ structure:
     conclusions:
       - missing
   final:
+    order:
+      - wrong
     bibliography:
       - missing

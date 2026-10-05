@@ -20,6 +20,8 @@ CONCLUSIONS = "conclusions"
 BIBLIOGRAPHY = "bibliography"
 APPENDICES = "appendices"
 
+PART_ORDER = ("presentation", "body", "final")
+
 
 def make_valid_structure(
     *,
@@ -48,6 +50,7 @@ def make_valid_structure(
         final.append(APPENDICES)
 
     return {
+        "part_order": list(PART_ORDER),
         "presentation": presentation,
         "body": [INTRODUCTION, DEVELOPMENT, CONCLUSIONS],
         "final": final,

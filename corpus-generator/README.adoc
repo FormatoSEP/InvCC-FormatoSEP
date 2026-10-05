@@ -104,7 +104,10 @@ stable internal seed, so separate executions reproduce the same corpus even
 though manifestations may repeat. For example, a margin violation is either
 `margin.inner.too_small` or `margin.outer.too_small`, never both in the same
 document. A structure violation omits exactly one mandatory title,
-preliminary, body, or final block.
+preliminary, body, or final block, or places structural blocks in an invalid
+order. Order mutations can affect the three main thesis parts, the
+presentation blocks, the body blocks, or the final blocks. Final-block order
+is eligible only when the thesis includes appendices.
 
 `ground_truth.csv` has one row per successfully generated PDF and exactly five
 columns: `document_id`, `violates_margin`, `violates_page_numbering`,
