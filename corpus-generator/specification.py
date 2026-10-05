@@ -61,6 +61,28 @@ def distributed_slots(
     return result
 
 
+def remove_empty_content_lists(
+    document_structure: dict,
+    chapters: list[dict],
+    tables: list[dict],
+    figures: list[dict],
+) -> None:
+    """Omit table and figure lists when no corresponding content is rendered."""
+    visible_roles = set(document_structure["body"])
+    presentation = document_structure["presentation"]
+    conditional_lists = (
+        (structure.LIST_OF_TABLES, tables),
+        (structure.LIST_OF_FIGURES, figures),
+    )
+    for block_id, items in conditional_lists:
+        has_visible_items = any(
+            chapters[item["chapter"] - 1]["role"] in visible_roles
+            for item in items
+        )
+        if not has_visible_items and block_id in presentation:
+            presentation.remove(block_id)
+
+
 def generate_spec(
     corpus_index: int,
     rules: dict,
@@ -210,6 +232,7 @@ def generate_spec(
             mutation_id,
             seed=thesis_seed,
         )
+    remove_empty_content_lists(base_structure, chapters, tables, figures)
 
     thesis_id = f"thesis_{corpus_index:04d}"
     return {

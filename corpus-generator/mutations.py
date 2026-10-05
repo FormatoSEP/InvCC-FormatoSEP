@@ -8,7 +8,7 @@ import document_structure as structure
 
 
 LAYOUT_MUTATIONS = {
-    "margin.inner.too_small": ("margins", "inner_cm", 2.5),
+    "margin.inner.too_small": ("margins", "inner_cm", 3.0),
     "margin.outer.too_small": ("margins", "outer_cm", 1.5),
     "numbering.title.visible": ("numbering", "title_visible", True),
     "numbering.preliminary.wrong_style": (
@@ -93,7 +93,7 @@ def make_valid_layout(rules: dict) -> dict:
         "margins": {
             "inner_cm": float(margin["inner"]),
             "top_cm": midpoint(margin["top"]),
-            "outer_cm": midpoint(margin["outer"]),
+            "outer_cm": float(margin["outer"]["min"]),
             "bottom_cm": midpoint(margin["bottom"]),
         },
         "numbering": {
