@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class GenerationConfig:
+    """Hold deterministic content-generation bounds and defaults."""
+
     seed: int = 0
     year: int = 2026
     min_chapters: int = 3

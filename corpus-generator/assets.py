@@ -10,6 +10,7 @@ import zlib
 
 
 def png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    """Encode one PNG chunk with its length and CRC checksum."""
     checksum = binascii.crc32(chunk_type + data) & 0xFFFFFFFF
     return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", checksum)
 
@@ -22,6 +23,7 @@ def write_synthetic_png(
     pixels = bytearray([248, 248, 248]) * (width * height)
 
     def set_pixel(x: int, y: int, color: tuple[int, int, int]) -> None:
+        """Set one pixel when its coordinates fall inside the image."""
         if 0 <= x < width and 0 <= y < height:
             offset = (y * width + x) * 3
             pixels[offset : offset + 3] = bytes(color)
@@ -29,6 +31,7 @@ def write_synthetic_png(
     def rectangle(
         x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int]
     ) -> None:
+        """Fill a clipped rectangular region with one RGB color."""
         for y in range(max(0, y0), min(height, y1)):
             start = (y * width + max(0, x0)) * 3
             end = (y * width + min(width, x1)) * 3
@@ -42,6 +45,7 @@ def write_synthetic_png(
         color: tuple[int, int, int],
         thickness: int = 3,
     ) -> None:
+        """Draw a thick line between two points with Bresenham's algorithm."""
         dx = abs(x1 - x0)
         sx = 1 if x0 < x1 else -1
         dy = -abs(y1 - y0)

@@ -21,6 +21,7 @@ LOREM_WORDS = (
 
 
 def make_paragraph(item: dict) -> str:
+    """Generate one deterministic synthetic paragraph and optional citation."""
     rng = random.Random(item["seed"])
     sentences: list[str] = []
     for _ in range(rng.randint(3, 7)):
@@ -37,6 +38,7 @@ def make_paragraph(item: dict) -> str:
 
 
 def render_figure(figure: dict) -> str:
+    """Render one figure specification as a LaTeX float."""
     return "\n".join(
         (
             r"\begin{figure}[htbp]",
@@ -51,6 +53,7 @@ def render_figure(figure: dict) -> str:
 
 
 def render_table(table: dict) -> str:
+    """Render one deterministic synthetic table as a LaTeX float."""
     rng = random.Random(table["seed"])
     columns = table["columns"]
     header = ["Elemento"] + [f"Campo {column}" for column in range(2, columns + 1)]
@@ -90,6 +93,7 @@ def render_table(table: dict) -> str:
 
 
 def render_chapter(chapter: dict, figures: dict, tables: dict) -> str:
+    """Render a chapter and its ordered section content blocks."""
     blocks = [f"\\chapter{{{chapter['title']}}}"]
     for section in chapter["sections"]:
         blocks.append(f"\\section{{{section['title']}}}")
@@ -106,6 +110,7 @@ def render_chapter(chapter: dict, figures: dict, tables: dict) -> str:
 
 
 def render_title_page(spec: dict) -> str:
+    """Render the thesis title page from document metadata."""
     title = latex_escape(spec["title"])
     thesis_id = latex_escape(spec["id"])
     author = latex_escape(spec["author"])
@@ -143,6 +148,7 @@ def render_title_page(spec: dict) -> str:
 
 
 def render_dedication_acknowledgments() -> str:
+    """Render the synthetic dedication and acknowledgments page."""
     return "\n".join(
         (
             r"\chapter*{Dedicatoria y agradecimientos}",
@@ -156,6 +162,7 @@ def render_dedication_acknowledgments() -> str:
 
 
 def render_approval_page() -> str:
+    """Render the approval page and its signature lines."""
     return "\n".join(
         (
             r"\chapter*{Hoja de Aprobación}",
@@ -197,6 +204,7 @@ def render_approval_page() -> str:
 
 
 def render_table_of_contents() -> str:
+    """Render the automatic table of contents block."""
     return "\n".join(
         (
             r"\clearpage",
@@ -209,6 +217,7 @@ def render_table_of_contents() -> str:
 
 
 def render_spanish_abstract() -> str:
+    """Render the Spanish abstract block."""
     return "\n".join(
         (
             r"\chapter*{Resumen}",
@@ -224,6 +233,7 @@ def render_spanish_abstract() -> str:
 
 
 def render_foreign_abstract() -> str:
+    """Render the foreign-language abstract block."""
     return "\n".join(
         (
             r"\chapter*{Abstract}",
@@ -237,6 +247,7 @@ def render_foreign_abstract() -> str:
 
 
 def render_list_of_tables() -> str:
+    """Render the automatic list of tables block."""
     return "\n".join(
         (
             r"\clearpage",
@@ -249,6 +260,7 @@ def render_list_of_tables() -> str:
 
 
 def render_list_of_figures() -> str:
+    """Render the automatic list of figures block."""
     return "\n".join(
         (
             r"\clearpage",
@@ -261,6 +273,7 @@ def render_list_of_figures() -> str:
 
 
 def render_list_of_abbreviations() -> str:
+    """Render the list of abbreviations used by synthetic content."""
     return "\n".join(
         (
             r"\chapter*{Lista de Abreviaturas}",
@@ -276,6 +289,7 @@ def render_list_of_abbreviations() -> str:
 
 
 def render_presentation_block(block_id: str, spec: dict) -> str:
+    """Dispatch one presentation block to its renderer."""
     renderers = {
         structure.TITLE_PAGE: lambda: render_title_page(spec),
         structure.DEDICATION_ACKNOWLEDGMENTS: render_dedication_acknowledgments,
@@ -294,6 +308,7 @@ def render_presentation_block(block_id: str, spec: dict) -> str:
 
 
 def render_presentation(spec: dict) -> str:
+    """Render presentation blocks in their specified order."""
     return "\n\n".join(
         render_presentation_block(block_id, spec)
         for block_id in spec["structure"]["presentation"]
@@ -301,6 +316,7 @@ def render_presentation(spec: dict) -> str:
 
 
 def render_body(spec: dict) -> str:
+    """Render main-content numbering and chapters in structural order."""
     figures = {figure["id"]: figure for figure in spec["figures"]}
     tables = {table["id"]: table for table in spec["tables"]}
     numbering = spec["layout"]["numbering"]
@@ -332,6 +348,7 @@ def render_body(spec: dict) -> str:
 
 
 def render_bibliography() -> str:
+    """Render the synthetic bibliography block."""
     return "\n".join(
         (
             r"\clearpage",
@@ -351,6 +368,7 @@ def render_bibliography() -> str:
 
 
 def render_appendices() -> str:
+    """Render the optional synthetic appendix block."""
     return "\n".join(
         (
             r"\clearpage",
@@ -365,6 +383,7 @@ def render_appendices() -> str:
 
 
 def render_final_block(block_id: str) -> str:
+    """Dispatch one final-part block to its renderer."""
     renderers = {
         structure.BIBLIOGRAPHY: render_bibliography,
         structure.APPENDICES: render_appendices,
@@ -376,6 +395,7 @@ def render_final_block(block_id: str) -> str:
 
 
 def render_final(spec: dict) -> str:
+    """Render final-part blocks in their specified order."""
     return "\n\n".join(
         render_final_block(block_id)
         for block_id in spec["structure"]["final"]
@@ -383,6 +403,7 @@ def render_final(spec: dict) -> str:
 
 
 def render_document(spec: dict) -> str:
+    """Render the three main thesis parts in their specified order."""
     renderers = {
         "presentation": lambda: render_presentation(spec),
         "body": lambda: render_body(spec),
@@ -399,6 +420,7 @@ def render_document(spec: dict) -> str:
 
 
 def latex_escape(value: object) -> str:
+    """Escape LaTeX-special characters in generated metadata."""
     replacements = {
         "\\": r"\textbackslash{}",
         "&": r"\&",
@@ -415,10 +437,12 @@ def latex_escape(value: object) -> str:
 
 
 def cm(value: object) -> str:
+    """Format a numeric centimeter value without unnecessary zeros."""
     return format(float(value), "g")
 
 
 def latex_numbering_style(style: str) -> str:
+    """Map an internal numbering style to its LaTeX name."""
     styles = {"lower_roman": "roman", "arabic": "arabic"}
     try:
         return styles[style]
@@ -427,6 +451,7 @@ def latex_numbering_style(style: str) -> str:
 
 
 def render_main_page_number_placement(numbering: dict) -> str:
+    """Render the absolute placement command for main-content page numbers."""
     position = numbering["main_position"]
     top = cm(numbering["main_top_distance_cm"])
     side = cm(numbering["main_right_distance_cm"])
@@ -452,6 +477,7 @@ def render_main_page_number_placement(numbering: dict) -> str:
 
 
 def render_thesis(template: str, spec: dict) -> str:
+    """Fill all template markers from a complete thesis specification."""
     margins = spec["layout"]["margins"]
     numbering = spec["layout"]["numbering"]
     replacements = {

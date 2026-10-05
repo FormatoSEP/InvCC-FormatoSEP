@@ -13,7 +13,7 @@ from compiler import compile_thesis
 from configuration import GenerationConfig
 from ground_truth import row_from_metadata, write_csv as write_ground_truth_csv
 from latex_renderer import render_thesis
-from mutations import EXHAUSTIVE_COMBINATION_COUNT
+from mutations import GENERATION_CASES
 from specification import generate_spec
 
 
@@ -24,10 +24,12 @@ DEFAULT_OUTPUT = PROJECT_ROOT / "output" / "corpus"
 
 
 def load_rules(path: Path) -> dict:
+    """Load the JSON rules used to construct a valid base layout."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def prepare_output_directory(output_dir: Path) -> None:
+    """Create an empty output directory without deleting protected paths."""
     if output_dir.exists() and any(output_dir.iterdir()):
         resolved = output_dir.resolve()
         protected = {
@@ -49,19 +51,21 @@ def generate_corpus(
     template_path: Path = DEFAULT_TEMPLATE,
     rules_path: Path = DEFAULT_RULES,
 ) -> int:
-    count = repeat * EXHAUSTIVE_COMBINATION_COUNT
+    """Generate all single-error cases for the requested number of waves."""
+    count = repeat * len(GENERATION_CASES)
     prepare_output_directory(output_dir)
     template = template_path.read_text(encoding="utf-8")
     rules = load_rules(rules_path)
     config = GenerationConfig()
-    indices = range(1, count + 1)
     ground_truth_path = output_dir / "ground_truth.csv"
     ground_truth_rows: list[dict] = []
     write_ground_truth_csv(ground_truth_path, ground_truth_rows)
     failures: list[str] = []
 
-    for position, corpus_index in enumerate(indices, 1):
-        spec = generate_spec(config, corpus_index, rules)
+    cases = GENERATION_CASES * repeat
+    for position, mutation_id in enumerate(cases, 1):
+        corpus_index = position
+        spec = generate_spec(config, corpus_index, rules, mutation_id)
         output_pdf = output_dir / f"{spec['id']}.pdf"
         print(f"[{position}/{count}] {spec['id']}: compiling...", flush=True)
         with tempfile.TemporaryDirectory(prefix=f"{spec['id']}-") as directory:

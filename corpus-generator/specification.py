@@ -8,15 +8,11 @@ import random
 from configuration import GenerationConfig
 from document_structure import make_valid_structure
 from mutations import (
-    EXHAUSTIVE_COMBINATION_COUNT,
     apply_mutations,
     labels_for,
     make_valid_layout,
-    select_mutations,
+    mutation_is_applicable,
 )
-
-
-GENERATOR_VERSION = 10
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -46,6 +42,7 @@ def stable_seed(*parts: object) -> int:
 
 
 def local_seed(global_seed: int, corpus_index: int) -> int:
+    """Derive a reproducible per-thesis seed from the global seed and index."""
     return stable_seed("thesis", global_seed, corpus_index)
 
 
@@ -62,15 +59,14 @@ def distributed_slots(
 
 
 def generate_spec(
-    config: GenerationConfig, corpus_index: int, rules: dict
+    config: GenerationConfig,
+    corpus_index: int,
+    rules: dict,
+    mutation_id: str | None = None,
 ) -> dict:
+    """Build one deterministic valid or singly mutated thesis specification."""
     thesis_seed = local_seed(config.seed, corpus_index)
-    content_index = (
-        (corpus_index - 1) // EXHAUSTIVE_COMBINATION_COUNT
-    ) + 1
-    content_seed = stable_seed(
-        local_seed(config.seed, content_index), "content"
-    )
+    content_seed = stable_seed(thesis_seed, "content")
     mutation_seed = stable_seed(config.seed, "mutation-selection")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
     optional_structure_rng = random.Random(
@@ -78,6 +74,10 @@ def generate_spec(
     )
     advisor_recommends_foreign_abstract = optional_structure_rng.random() < 0.5
     include_appendices = optional_structure_rng.random() < 0.5
+    if mutation_id == "structure.presentation.foreign_abstract.missing":
+        advisor_recommends_foreign_abstract = True
+    if mutation_id == "structure.final.order.wrong":
+        include_appendices = True
 
     chapter_count = structure_rng.randint(
         config.min_chapters, config.max_chapters
@@ -148,6 +148,10 @@ def generate_spec(
         config.min_figures, config.max_figures
     )
     table_count = structure_rng.randint(config.min_tables, config.max_tables)
+    if mutation_id == "structure.presentation.list_of_figures.missing":
+        figure_count = max(1, figure_count)
+    if mutation_id == "structure.presentation.list_of_tables.missing":
+        table_count = max(1, table_count)
 
     placement_rng = random.Random(stable_seed(content_seed, "placement"))
     figure_slots = distributed_slots(figure_count, section_slots, placement_rng)
@@ -207,11 +211,11 @@ def generate_spec(
         has_figures=figure_count > 0,
         include_appendices=include_appendices,
     )
-    mutation_ids = select_mutations(
-        mutation_seed,
-        corpus_index,
-        base_structure,
-    )
+    mutation_ids = () if mutation_id is None else (mutation_id,)
+    if mutation_id is not None and not mutation_is_applicable(
+        mutation_id, base_structure
+    ):
+        raise ValueError(f"Mutation is not applicable: {mutation_id}")
     layout, structure, mutations = apply_mutations(
         base_layout,
         base_structure,
@@ -222,7 +226,6 @@ def generate_spec(
 
     thesis_id = f"thesis_{corpus_index:04d}"
     return {
-        "generator_version": GENERATOR_VERSION,
         "id": thesis_id,
         "corpus_index": corpus_index,
         "seed": thesis_seed,

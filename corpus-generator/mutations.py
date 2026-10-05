@@ -89,23 +89,21 @@ STRUCTURE_ORDER_TARGETS = {
     "structure.final.order.wrong": "final",
 }
 
-ERROR_GROUPS = tuple(MUTATIONS_BY_GROUP)
-GROUP_COMBINATIONS = tuple(
-    tuple(
-        group
-        for bit, group in enumerate(ERROR_GROUPS)
-        if mask & (1 << bit)
-    )
-    for mask in range(1 << len(ERROR_GROUPS))
+LOW_LEVEL_MUTATION_IDS = tuple(
+    mutation_id
+    for mutation_ids in MUTATIONS_BY_GROUP.values()
+    for mutation_id in mutation_ids
 )
-EXHAUSTIVE_COMBINATION_COUNT = len(GROUP_COMBINATIONS)
+GENERATION_CASES = (None, *LOW_LEVEL_MUTATION_IDS)
 
 
 def midpoint(bounds: dict) -> float:
+    """Return the rounded midpoint of numeric minimum and maximum bounds."""
     return round((float(bounds["min"]) + float(bounds["max"])) / 2, 2)
 
 
 def make_valid_layout(rules: dict) -> dict:
+    """Create a valid concrete layout from the rule configuration."""
     margin = rules["margin"]
     numbering = rules["page_numbering"]
     preliminary = numbering["preliminary_pages"]
@@ -138,54 +136,16 @@ def make_valid_layout(rules: dict) -> dict:
     }
 
 
-def group_combination(corpus_index: int) -> tuple[str, ...]:
-    """Return the exhaustive top-level error combination for an index."""
-    return GROUP_COMBINATIONS[(corpus_index - 1) % EXHAUSTIVE_COMBINATION_COUNT]
-
-
-def select_group_manifestation(
-    group: str,
-    selection_seed: int,
-    corpus_index: int,
-    document_structure: dict,
-) -> str:
-    """Select a reproducible random manifestation for one document."""
-    options = tuple(
-        mutation_id
-        for mutation_id in MUTATIONS_BY_GROUP[group]
-        if mutation_is_applicable(mutation_id, document_structure)
-    )
-    if not options:
-        raise ValueError(f"No applicable mutations for group: {group}")
-    rng = random.Random(f"{selection_seed}:{corpus_index}:{group}")
-    return rng.choice(options)
-
-
 def mutation_is_applicable(
     mutation_id: str, document_structure: dict
 ) -> bool:
+    """Return whether a mutation can change the supplied valid structure."""
     removal = STRUCTURE_REMOVALS.get(mutation_id)
     if removal is not None:
         section, block_id = removal
         return block_id in document_structure[section]
     target = STRUCTURE_ORDER_TARGETS.get(mutation_id)
     return target is None or len(document_structure[target]) > 1
-
-
-def select_mutations(
-    selection_seed: int,
-    corpus_index: int,
-    document_structure: dict,
-) -> tuple[str, ...]:
-    return tuple(
-        select_group_manifestation(
-            group,
-            selection_seed,
-            corpus_index,
-            document_structure,
-        )
-        for group in group_combination(corpus_index)
-    )
 
 
 def shuffled_order(
@@ -211,6 +171,7 @@ def apply_mutations(
     selection_seed: int,
     corpus_index: int,
 ) -> tuple[dict, dict, list[dict]]:
+    """Apply selected mutations to copied layout and structure dictionaries."""
     mutated_layout = deepcopy(layout)
     mutated_structure = deepcopy(document_structure)
     records: list[dict] = []
@@ -316,6 +277,7 @@ def apply_mutations(
 
 
 def labels_for(mutations: list[dict]) -> dict[str, int]:
+    """Build binary top-level labels from detailed mutation records."""
     violated_rules = {mutation["rule"] for mutation in mutations}
     return {
         "margin": int("margin" in violated_rules),

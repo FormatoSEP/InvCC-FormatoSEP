@@ -1,10 +1,9 @@
 = Synthetic thesis corpus generator
 
-This generator creates varied and reproducible synthetic theses. By default,
-it exhaustively covers every combination of the top-level error groups while
-selecting one concrete manifestation per active group. It requires Python 3
-and a LaTeX installation that provides `latexmk` and `pdflatex`. It has no
-third-party Python dependencies.
+This generator creates varied and reproducible synthetic theses. Each wave
+contains one valid thesis and one thesis for every implemented low-level
+error. It requires Python 3 and a LaTeX installation that provides `latexmk`
+and `pdflatex`. It has no third-party Python dependencies.
 
 == Python environment
 
@@ -23,7 +22,7 @@ No `pip install` step is required. The LaTeX commands `latexmk` and
 
 The generator is split by responsibility:
 
-* `generate.py`: command-line interface and argument validation.
+* `main.py`: command-line interface and argument validation.
 * `configuration.py`: typed generation configuration.
 * `corpus.py`: corpus orchestration and flat output management.
 * `specification.py`: deterministic content and layout specification.
@@ -36,18 +35,18 @@ The generator is split by responsibility:
 
 == Usage
 
-Generate one complete wave of error combinations:
+Generate one complete single-error wave:
 
 [source,shell]
 ----
-python3 generate.py
+python3 main.py
 ----
 
 Generate two waves:
 
 [source,shell]
 ----
-python3 generate.py --repeat 2
+python3 main.py --repeat 2
 ----
 
 `--repeat` is the only configurable parameter and defaults to `1`. Each
@@ -79,58 +78,29 @@ advisor recommendation requires it.
 
 == Controlled violations and ground truth
 
-Each wave generates eight documents covering every combination of the three
-current top-level groups, `margin`, `numbering`, and `structure`:
+Each wave currently generates 23 documents: one valid thesis followed by one
+thesis for each of the 22 implemented low-level errors. No document combines
+multiple errors. A subsequent wave repeats the same case catalog with newly
+randomized, reproducible content.
 
-[cols="1,1,1,1"]
-|===
-|Case |Margin |Page numbering |Structure
-
-|Valid |0 |0 |0
-|Margin only |1 |0 |0
-|Page numbering only |0 |1 |0
-|Margin and page numbering |1 |1 |0
-|Structure only |0 |0 |1
-|Margin and structure |1 |0 |1
-|Page numbering and structure |0 |1 |1
-|All three |1 |1 |1
-|===
-
-Every block of eight shares the same generated content and differs only in its
-violations. A subsequent wave uses different generated content while
-repeating the same eight top-level combinations.
-
-When a group is active, exactly one of its concrete manifestations is chosen.
-The choice is independently randomized for each document and group. It uses a
-stable internal seed, so separate executions reproduce the same corpus even
-though manifestations may repeat. For example, a margin violation is either
-`margin.inner.too_small` or `margin.outer.too_small`, never both in the same
-document. A structure violation omits exactly one mandatory title,
-preliminary, body, or final block, or places structural blocks in an invalid
-order. Order mutations can affect the three main thesis parts, the
-presentation blocks, the body blocks, or the final blocks. Final-block order
-is eligible only when the thesis includes appendices. Conditional omission
-mutations can remove the foreign-language abstract after a positive advisor
-recommendation, or remove a list whose corresponding tables, figures, or
-abbreviations are present. Inapplicable manifestations are excluded before
-the random selection is made.
+Conditional cases generate the content needed to make their error real. For
+example, the missing table-list case contains tables, the missing figure-list
+case contains figures, and the wrong final-order case contains appendices.
 
 `ground_truth.csv` has one row per successfully generated PDF and exactly five
 columns: `document_id`, `violates_margin`, `violates_page_numbering`,
 `violates_structure`, and `violation_ids`. The ID maps directly to
 `<document_id>.pdf`; it is not a path.
 Violation columns use `0` for a rule that is not broken and `1` for a broken
-rule. `violation_ids` records the exact violations and is empty for valid PDFs.
+rule. `violation_ids` contains exactly one low-level error ID for invalid PDFs
+and is empty for valid PDFs.
 
 The complete catalog of currently implemented violations is maintained in
 `errors.yaml`. Its nested keys form each violation ID; for example,
 `margin` → `inner` → `too_small` represents `margin.inner.too_small`.
 
-At most one manifestation from each top-level group is applied to a document.
-Consequently, `violation_ids` may contain multiple semicolon-separated IDs.
-Content generation and mutation selection remain independent; the eight
-documents in an exhaustive cycle have identical chapters, paragraphs,
-figures, tables, and optional sections.
+Exactly one mutation is applied to each invalid document. Content remains
+independently randomized and reproducible for every thesis.
 
 The valid layout and mutation thresholds come from `rules.json`.
 Compilation failures are printed to standard error, omitted from the ground

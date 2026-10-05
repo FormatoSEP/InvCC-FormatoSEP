@@ -16,6 +16,7 @@ CSV_FIELDS = (
 
 
 def row_from_metadata(metadata: dict) -> dict:
+    """Convert one thesis specification into a ground-truth CSV row."""
     labels = metadata["labels"]
     violation_ids = ";".join(item["id"] for item in metadata["mutations"])
     return {
@@ -28,6 +29,7 @@ def row_from_metadata(metadata: dict) -> dict:
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
+    """Write all ground-truth rows using the stable public column order."""
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS)
         writer.writeheader()

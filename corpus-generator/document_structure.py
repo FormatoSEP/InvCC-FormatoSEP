@@ -30,6 +30,7 @@ def make_valid_structure(
     has_figures: bool,
     include_appendices: bool,
 ) -> dict[str, list[str]]:
+    """Build the ordered blocks for a valid thesis and its optional content."""
     presentation = [
         TITLE_PAGE,
         DEDICATION_ACKNOWLEDGMENTS,

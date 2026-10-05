@@ -9,6 +9,7 @@ import subprocess
 
 
 def compile_thesis(document_dir: Path, output_pdf: Path) -> tuple[bool, str]:
+    """Compile a temporary thesis project and copy its PDF on success."""
     build_dir = document_dir / ".build"
     build_dir.mkdir(exist_ok=True)
     environment = os.environ.copy()
