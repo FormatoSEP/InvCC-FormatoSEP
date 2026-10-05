@@ -16,7 +16,7 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 9
+GENERATOR_VERSION = 10
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -76,7 +76,7 @@ def generate_spec(
     optional_structure_rng = random.Random(
         stable_seed(content_seed, "optional-structure")
     )
-    include_foreign_abstract = optional_structure_rng.random() < 0.5
+    advisor_recommends_foreign_abstract = optional_structure_rng.random() < 0.5
     include_appendices = optional_structure_rng.random() < 0.5
 
     chapter_count = structure_rng.randint(
@@ -202,7 +202,7 @@ def generate_spec(
 
     base_layout = make_valid_layout(rules)
     base_structure = make_valid_structure(
-        include_foreign_abstract=include_foreign_abstract,
+        foreign_abstract_required=advisor_recommends_foreign_abstract,
         has_tables=table_count > 0,
         has_figures=figure_count > 0,
         include_appendices=include_appendices,

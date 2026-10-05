@@ -74,6 +74,8 @@ The lists of tables and figures are generated only when the document contains
 their corresponding elements. The abbreviation list is present because the
 synthetic text uses the abbreviations PDF and TFG. Optional initial and final
 blank pages are currently omitted; they may be added to a physical version.
+The foreign-language abstract is generated when its deterministic synthetic
+advisor recommendation requires it.
 
 == Controlled violations and ground truth
 
@@ -107,7 +109,11 @@ document. A structure violation omits exactly one mandatory title,
 preliminary, body, or final block, or places structural blocks in an invalid
 order. Order mutations can affect the three main thesis parts, the
 presentation blocks, the body blocks, or the final blocks. Final-block order
-is eligible only when the thesis includes appendices.
+is eligible only when the thesis includes appendices. Conditional omission
+mutations can remove the foreign-language abstract after a positive advisor
+recommendation, or remove a list whose corresponding tables, figures, or
+abbreviations are present. Inapplicable manifestations are excluded before
+the random selection is made.
 
 `ground_truth.csv` has one row per successfully generated PDF and exactly five
 columns: `document_id`, `violates_margin`, `violates_page_numbering`,

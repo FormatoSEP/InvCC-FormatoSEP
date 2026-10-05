@@ -28,6 +28,10 @@ MUTATIONS_BY_GROUP = {
         "structure.presentation.approval_page.missing",
         "structure.presentation.table_of_contents.missing",
         "structure.presentation.spanish_abstract.missing",
+        "structure.presentation.foreign_abstract.missing",
+        "structure.presentation.list_of_tables.missing",
+        "structure.presentation.list_of_figures.missing",
+        "structure.presentation.list_of_abbreviations.missing",
         "structure.body.introduction.missing",
         "structure.body.development.missing",
         "structure.body.conclusions.missing",
@@ -55,6 +59,22 @@ STRUCTURE_REMOVALS = {
     "structure.presentation.spanish_abstract.missing": (
         "presentation",
         structure.SPANISH_ABSTRACT,
+    ),
+    "structure.presentation.foreign_abstract.missing": (
+        "presentation",
+        structure.FOREIGN_ABSTRACT,
+    ),
+    "structure.presentation.list_of_tables.missing": (
+        "presentation",
+        structure.LIST_OF_TABLES,
+    ),
+    "structure.presentation.list_of_figures.missing": (
+        "presentation",
+        structure.LIST_OF_FIGURES,
+    ),
+    "structure.presentation.list_of_abbreviations.missing": (
+        "presentation",
+        structure.LIST_OF_ABBREVIATIONS,
     ),
     "structure.body.introduction.missing": ("body", structure.INTRODUCTION),
     "structure.body.development.missing": ("body", structure.DEVELOPMENT),
@@ -144,6 +164,10 @@ def select_group_manifestation(
 def mutation_is_applicable(
     mutation_id: str, document_structure: dict
 ) -> bool:
+    removal = STRUCTURE_REMOVALS.get(mutation_id)
+    if removal is not None:
+        section, block_id = removal
+        return block_id in document_structure[section]
     target = STRUCTURE_ORDER_TARGETS.get(mutation_id)
     return target is None or len(document_structure[target]) > 1
 

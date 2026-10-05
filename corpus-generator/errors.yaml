@@ -28,6 +28,14 @@ structure:
       - missing
     spanish_abstract:
       - missing
+    foreign_abstract:
+      - missing
+    list_of_tables:
+      - missing
+    list_of_figures:
+      - missing
+    list_of_abbreviations:
+      - missing
   body:
     order:
       - wrong
