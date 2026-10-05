@@ -2,7 +2,14 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from models import Document, Page, TextBlock, VerificationResult, Violation
+from models import (
+    Document,
+    Page,
+    TextBlock,
+    TextLine,
+    VerificationResult,
+    Violation,
+)
 
 POINTS_PER_CM = 72 / 2.54
 MARGIN_TOLERANCE_CM = 0.05
@@ -23,13 +30,33 @@ def points_to_cm(points: float) -> float:
     return points / POINTS_PER_CM
 
 
-def is_page_number(block: TextBlock, page: Page) -> bool:
-    text = block.text.strip()
-    center = (block.bounding_box[0] + block.bounding_box[2]) / 2
+def is_page_number_at_edge(
+    text: str,
+    bounding_box: tuple[float, float, float, float],
+    page: Page,
+) -> bool:
+    x0, y0, x1, y1 = bounding_box
+    center = (x0 + x1) / 2
     is_number = re.fullmatch(r"\d+|[ivxlcdm]+", text, re.IGNORECASE)
     is_centered = abs(center - page.width / 2) < page.width * 0.1
-    is_near_bottom = block.bounding_box[1] > page.height * 0.8
-    return bool(is_number and is_centered and is_near_bottom)
+    is_near_bottom = y0 > page.height * 0.75
+    is_near_top_right = y1 < page.height * 0.25 and x1 > page.width * 0.7
+    return bool(
+        is_number
+        and ((is_centered and is_near_bottom) or is_near_top_right)
+    )
+
+
+def is_page_number(block: TextBlock, page: Page) -> bool:
+    return is_page_number_at_edge(
+        block.text.strip(), block.bounding_box, page
+    )
+
+
+def is_page_number_line(line: TextLine, page: Page) -> bool:
+    return is_page_number_at_edge(
+        line.text.strip(), line.bounding_box, page
+    )
 
 
 def detect_running_headers(
@@ -78,13 +105,19 @@ def measure_minimum_margins(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> dict[str, float] | None:
     blocks = relevant_blocks(page, excluded_block_ids)
-    if not blocks:
+    content_lines = [
+        line
+        for block in blocks
+        for line in block.lines
+        if not is_page_number_line(line, page)
+    ]
+    if not content_lines:
         return None
 
     left_edge = min(block.bounding_box[0] for block in blocks)
     top_edge = min(block.bounding_box[1] for block in blocks)
     right_edge = max(block.bounding_box[2] for block in blocks)
-    bottom_edge = max(block.bounding_box[3] for block in blocks)
+    bottom_edge = max(line.bounding_box[3] for line in content_lines)
 
     return {
         "left": points_to_cm(left_edge),
@@ -112,6 +145,8 @@ def estimate_body_horizontal_margins(
             continue
 
         for line in block.lines:
+            if is_page_number_line(line, page):
+                continue
             x0, _, x1, _ = line.bounding_box
             is_long = x1 - x0 >= page.width * MIN_BODY_LINE_WIDTH_RATIO
             is_table_of_contents = line.text.count(".") >= 4

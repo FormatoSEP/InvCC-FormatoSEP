@@ -58,7 +58,7 @@ def verify_required_text(
     patterns: list[str],
     section_name: str,
     violations: list[Violation],
-) -> None:
+) -> bool:
     text = page_text(page)
     missing = [
         pattern
@@ -73,6 +73,7 @@ def verify_required_text(
                 f"{section_name} is missing required text: {', '.join(missing)}",
             )
         )
+    return not missing
 
 
 def verify_ordered_sections(
@@ -211,29 +212,62 @@ def verify_thesis_structure(
         violations.append(
             Violation(None, "document_structure", "Title page is missing")
         )
+        title_page_is_valid = False
     else:
-        verify_required_text(
+        title_page_is_valid = verify_required_text(
             document.pages[title_page_number - 1],
             title_rule["required_text"],
             "title_page",
             violations,
         )
 
-    presentation_start = title_page_number + 1
+    presentation_start = title_page_number + int(title_page_is_valid)
     presentation_end = main_content_start_page - 1
     content_evidence = detect_conditional_content(
         document,
         rule["presentation_sections"],
         main_content_start_page,
     )
-    verify_ordered_sections(
+    if presentation_start > presentation_end:
+        violations.append(
+            Violation(
+                None,
+                "document_structure",
+                "Presentation sections must appear before the main content",
+            )
+        )
+    else:
+        verify_ordered_sections(
+            document,
+            rule["presentation_sections"],
+            presentation_start,
+            presentation_end,
+            violations,
+            content_evidence,
+        )
+
+    introduction_pages = find_section_pages(
         document,
-        rule["presentation_sections"],
-        presentation_start,
-        presentation_end,
-        violations,
-        content_evidence,
+        rule["body"]["introduction_patterns"],
+        main_content_start_page,
+        len(document.pages),
     )
+    if not introduction_pages:
+        violations.append(
+            Violation(
+                None,
+                "document_structure",
+                "Required section 'introduction' was not found",
+            )
+        )
+    elif len(introduction_pages) > 1:
+        violations.append(
+            Violation(
+                None,
+                "document_structure",
+                f"Section 'introduction' appears on multiple pages: {introduction_pages}",
+            )
+        )
 
     conclusions_pages = find_section_pages(
         document,
@@ -259,12 +293,13 @@ def verify_thesis_structure(
             )
         )
 
-    if conclusions_page is not None:
+    if conclusions_page is not None and introduction_pages:
+        introduction_page = introduction_pages[0]
         development_sections = {
             entry.page_number
             for entry in document.outline
             if entry.level == 1
-            and main_content_start_page < entry.page_number < conclusions_page
+            and introduction_page < entry.page_number < conclusions_page
         }
         minimum = int(rule["body"]["minimum_development_sections"])
         if len(development_sections) < minimum:

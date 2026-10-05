@@ -3,7 +3,7 @@ margin:
   unit: cm
   inner: 3.5
   horizontal_layout:
-    symmetry_tolerance: 0.3
+    symmetry_tolerance: 0.25
     allowed_modes:
       - symmetric
       - left_inner
@@ -82,13 +82,13 @@ document_structure:
         line_patterns:
           - '^(?:figura|ilustración)\s+[A-Z0-9IVX]+'
     - id: list_of_abbreviations
-      required: when_present
+      required: true
       patterns:
         - '^(?:índice|lista) de abreviaturas$'
-      evidence:
-        text_patterns:
-          - '\([A-ZÁÉÍÓÚÜÑ]{2,}(?:-[A-ZÁÉÍÓÚÜÑ]{2,})?\)'
   body:
+    introduction_patterns:
+      - '^introducción(?:\s+.*)?$'
+      - '^capítulo\s+1(?:[.:]\s*)?introducción(?:\s+.*)?$'
     conclusions_patterns:
       - '^conclusiones?$'
     minimum_development_sections: 1

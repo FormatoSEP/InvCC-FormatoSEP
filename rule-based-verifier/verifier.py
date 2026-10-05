@@ -25,10 +25,11 @@ def verify_document(
 
     structure_rule = rules.get("document_structure")
     boundary = None
+    structure_violations: list[Violation] = []
     if structure_rule is not None:
         boundary = detect_main_content_start(document, structure_rule)
         if boundary.status != "detected":
-            violations.append(
+            structure_violations.append(
                 Violation(None, "document_structure", boundary.message)
             )
         else:
@@ -37,7 +38,8 @@ def verify_document(
                 structure_rule,
                 boundary.page_number,
             )
-            violations.extend(result.violations)
+            structure_violations.extend(result.violations)
+        violations.extend(structure_violations)
 
     page_numbering_rule = rules.get("page_numbering")
     if page_numbering_rule is not None:
@@ -49,7 +51,14 @@ def verify_document(
                     "Page numbering requires a document-structure rule",
                 )
             )
-        elif boundary.status == "detected":
+        elif (
+            boundary.status == "detected"
+            and not any(
+                "title_page" in violation.message
+                or "Title page" in violation.message
+                for violation in structure_violations
+            )
+        ):
             result = verify_page_numbering(
                 document,
                 page_numbering_rule,
