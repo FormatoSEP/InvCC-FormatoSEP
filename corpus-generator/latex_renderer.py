@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import random
 
+import document_structure as structure
+
 
 LOREM_WORDS = (
     "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod "
@@ -87,31 +89,141 @@ def render_table(table: dict) -> str:
     )
 
 
-def render_body(spec: dict) -> str:
-    figures = {figure["id"]: figure for figure in spec["figures"]}
-    tables = {table["id"]: table for table in spec["tables"]}
-    blocks: list[str] = []
-
-    for chapter in spec["chapters"]:
-        blocks.append(f"\\chapter{{{chapter['title']}}}")
-        for section in chapter["sections"]:
-            blocks.append(f"\\section{{{section['title']}}}")
-            for item in section["items"]:
-                if item["type"] == "paragraph":
-                    blocks.append(make_paragraph(item))
-                elif item["type"] == "figure":
-                    blocks.append(render_figure(figures[item["id"]]))
-                elif item["type"] == "table":
-                    blocks.append(render_table(tables[item["id"]]))
-                else:
-                    raise ValueError(f"Unknown content item: {item['type']}")
-
+def render_chapter(chapter: dict, figures: dict, tables: dict) -> str:
+    blocks = [f"\\chapter{{{chapter['title']}}}"]
+    for section in chapter["sections"]:
+        blocks.append(f"\\section{{{section['title']}}}")
+        for item in section["items"]:
+            if item["type"] == "paragraph":
+                blocks.append(make_paragraph(item))
+            elif item["type"] == "figure":
+                blocks.append(render_figure(figures[item["id"]]))
+            elif item["type"] == "table":
+                blocks.append(render_table(tables[item["id"]]))
+            else:
+                raise ValueError(f"Unknown content item: {item['type']}")
     return "\n\n".join(blocks)
 
 
-def render_foreign_abstract(spec: dict) -> str:
-    if not spec["structure"]["presentation"]["foreign_abstract"]:
-        return ""
+def render_title_page(spec: dict) -> str:
+    title = latex_escape(spec["title"])
+    thesis_id = latex_escape(spec["id"])
+    author = latex_escape(spec["author"])
+    year = latex_escape(spec["year"])
+    return "\n".join(
+        (
+            r"\begin{titlepage}",
+            r"  \begin{center}",
+            r"    \MakeUppercase{\large Universidad de Costa Rica}\\",
+            r"    \MakeUppercase{\large Sistema de Estudios de Posgrado}\\",
+            "",
+            r"    \vspace*{\stretch{0.9}}",
+            f"    {{\\LARGE\\textsc{{{title}}}\\par}}",
+            "",
+            r"    \vspace*{\stretch{0.9}}",
+            r"    \parbox{6in}{\centering",
+            "      \\large Tesis sometida a la consideración de la Comisión del Programa",
+            "      de Estudios de Posgrado en Computación e Informática para optar al grado",
+            "      de Maestría Académica. Documento sintético "
+            f"\\texttt{{{thesis_id}}}.\\par",
+            r"    }",
+            "",
+            r"    \vspace*{\stretch{0.9}}",
+            f"    {{\\Large\\MakeUppercase{{{author}}}\\par}}",
+            "",
+            r"    \vspace*{\stretch{0.9}}",
+            r"    {\large Ciudad Universitaria ``Rodrigo Facio'', Costa Rica\\[1em]",
+            f"    {year}\\par}}",
+            r"  \end{center}",
+            r"\end{titlepage}",
+            "",
+            r"\setcounter{page}{2}",
+        )
+    )
+
+
+def render_dedication_acknowledgments() -> str:
+    return "\n".join(
+        (
+            r"\chapter*{Dedicatoria y agradecimientos}",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{section}{Dedicatoria y agradecimientos}",
+            "",
+            "Dedicatoria breve y genérica seguida de un agradecimiento sintético. Este",
+            "contenido no corresponde a ninguna persona ni investigación real.",
+        )
+    )
+
+
+def render_approval_page() -> str:
+    return "\n".join(
+        (
+            r"\chapter*{Hoja de Aprobación}",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{section}{Hoja de Aprobación}",
+            r"\begin{center}",
+            r"  \parbox{0.9\textwidth}{\centering",
+            "    Esta tesis fue aceptada por la Comisión del Programa de Estudios de",
+            "    Posgrado en Computación e Informática de la Universidad de Costa Rica,",
+            "    como requisito parcial para optar al grado de Maestría Académica.\\par",
+            r"  }",
+            "",
+            r"  \vspace{2.2em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona directora de tesis",
+            "",
+            r"  \vspace{1.7em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona miembro del tribunal",
+            "",
+            r"  \vspace{1.7em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona miembro del tribunal",
+            "",
+            r"  \vspace{1.7em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona miembro del tribunal",
+            "",
+            r"  \vspace{1.7em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona representante del posgrado",
+            "",
+            r"  \vspace{1.7em}",
+            r"  \rule{7cm}{0.4pt}\\",
+            "  Persona autora",
+            r"\end{center}",
+        )
+    )
+
+
+def render_table_of_contents() -> str:
+    return "\n".join(
+        (
+            r"\clearpage",
+            r"\phantomsection",
+            r"\renewcommand{\contentsname}{Índice}",
+            r"\tableofcontents",
+            r"\addcontentsline{toc}{section}{Índice}",
+        )
+    )
+
+
+def render_spanish_abstract() -> str:
+    return "\n".join(
+        (
+            r"\chapter*{Resumen}",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{section}{Resumen}",
+            "",
+            "Este documento pertenece a un corpus sintético reproducible. Su contenido no",
+            "presenta resultados de una investigación real; únicamente ejercita una",
+            "estructura académica válida en formato PDF como ejemplo de un trabajo final de",
+            "graduación (TFG), con capítulos, secciones, figuras y tablas.",
+        )
+    )
+
+
+def render_foreign_abstract() -> str:
     return "\n".join(
         (
             r"\chapter*{Abstract}",
@@ -124,9 +236,7 @@ def render_foreign_abstract(spec: dict) -> str:
     )
 
 
-def render_list_of_tables(spec: dict) -> str:
-    if not spec["structure"]["presentation"]["list_of_tables"]:
-        return ""
+def render_list_of_tables() -> str:
     return "\n".join(
         (
             r"\clearpage",
@@ -138,9 +248,7 @@ def render_list_of_tables(spec: dict) -> str:
     )
 
 
-def render_list_of_figures(spec: dict) -> str:
-    if not spec["structure"]["presentation"]["list_of_figures"]:
-        return ""
+def render_list_of_figures() -> str:
     return "\n".join(
         (
             r"\clearpage",
@@ -152,9 +260,97 @@ def render_list_of_figures(spec: dict) -> str:
     )
 
 
-def render_appendices(spec: dict) -> str:
-    if not spec["structure"]["final"]["appendices"]:
-        return ""
+def render_list_of_abbreviations() -> str:
+    return "\n".join(
+        (
+            r"\chapter*{Lista de Abreviaturas}",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{section}{Lista de Abreviaturas}",
+            "",
+            r"\begin{tabular}{ll}",
+            r"  PDF: & Formato de documento portátil.\\",
+            r"  TFG: & Trabajo final de graduación.\\",
+            r"\end{tabular}",
+        )
+    )
+
+
+def render_presentation_block(block_id: str, spec: dict) -> str:
+    renderers = {
+        structure.TITLE_PAGE: lambda: render_title_page(spec),
+        structure.DEDICATION_ACKNOWLEDGMENTS: render_dedication_acknowledgments,
+        structure.APPROVAL_PAGE: render_approval_page,
+        structure.TABLE_OF_CONTENTS: render_table_of_contents,
+        structure.SPANISH_ABSTRACT: render_spanish_abstract,
+        structure.FOREIGN_ABSTRACT: render_foreign_abstract,
+        structure.LIST_OF_TABLES: render_list_of_tables,
+        structure.LIST_OF_FIGURES: render_list_of_figures,
+        structure.LIST_OF_ABBREVIATIONS: render_list_of_abbreviations,
+    }
+    try:
+        return renderers[block_id]()
+    except KeyError as error:
+        raise ValueError(f"Unknown presentation block: {block_id}") from error
+
+
+def render_presentation(spec: dict) -> str:
+    return "\n\n".join(
+        render_presentation_block(block_id, spec)
+        for block_id in spec["structure"]["presentation"]
+    )
+
+
+def render_body(spec: dict) -> str:
+    figures = {figure["id"]: figure for figure in spec["figures"]}
+    tables = {table["id"]: table for table in spec["tables"]}
+    numbering = spec["layout"]["numbering"]
+    blocks = [
+        "\n".join(
+            (
+                "% Main content: Arabic numerals in the upper-right corner.",
+                r"\clearpage",
+                r"\syntheticmaincontenttrue",
+                "\\pagenumbering"
+                f"{{{latex_numbering_style(numbering['main_style'])}}}",
+                f"\\setcounter{{page}}{{{numbering['main_first_number']}}}",
+            )
+        )
+    ]
+
+    for role in spec["structure"]["body"]:
+        matching_chapters = [
+            chapter for chapter in spec["chapters"] if chapter["role"] == role
+        ]
+        if not matching_chapters:
+            raise ValueError(f"Body block has no matching chapter: {role}")
+        blocks.extend(
+            render_chapter(chapter, figures, tables)
+            for chapter in matching_chapters
+        )
+
+    return "\n\n".join(blocks)
+
+
+def render_bibliography() -> str:
+    return "\n".join(
+        (
+            r"\clearpage",
+            r"\phantomsection",
+            r"\addcontentsline{toc}{chapter}{Bibliografía}",
+            r"\begingroup",
+            r"\footnotesize",
+            r"\begin{thebibliography}{9}",
+            r"  \bibitem{referencia-sintetica}",
+            "  Autor de Ejemplo,",
+            r"  \emph{Referencia sintética para validar una bibliografía},",
+            "  Editorial de Ejemplo, 2026.",
+            r"\end{thebibliography}",
+            r"\endgroup",
+        )
+    )
+
+
+def render_appendices() -> str:
     return "\n".join(
         (
             r"\clearpage",
@@ -165,6 +361,24 @@ def render_appendices(spec: dict) -> str:
             "Este apéndice contiene material sintético complementario y ",
             "demuestra la estructura opcional de anexos de la tesis.",
         )
+    )
+
+
+def render_final_block(block_id: str) -> str:
+    renderers = {
+        structure.BIBLIOGRAPHY: render_bibliography,
+        structure.APPENDICES: render_appendices,
+    }
+    try:
+        return renderers[block_id]()
+    except KeyError as error:
+        raise ValueError(f"Unknown final block: {block_id}") from error
+
+
+def render_final(spec: dict) -> str:
+    return "\n\n".join(
+        render_final_block(block_id)
+        for block_id in spec["structure"]["final"]
     )
 
 
@@ -225,10 +439,6 @@ def render_thesis(template: str, spec: dict) -> str:
     margins = spec["layout"]["margins"]
     numbering = spec["layout"]["numbering"]
     replacements = {
-        "@@TITLE@@": latex_escape(spec["title"]),
-        "@@AUTHOR@@": latex_escape(spec["author"]),
-        "@@THESIS_ID@@": latex_escape(spec["id"]),
-        "@@YEAR@@": latex_escape(spec["year"]),
         "@@MARGIN_INNER_CM@@": cm(margins["inner_cm"]),
         "@@MARGIN_OUTER_CM@@": cm(margins["outer_cm"]),
         "@@MARGIN_TOP_CM@@": cm(margins["top_cm"]),
@@ -247,15 +457,9 @@ def render_thesis(template: str, spec: dict) -> str:
         "@@PRELIMINARY_NUMBERING_STYLE@@": latex_numbering_style(
             numbering["preliminary_style"]
         ),
-        "@@MAIN_NUMBERING_STYLE@@": latex_numbering_style(
-            numbering["main_style"]
-        ),
-        "@@MAIN_FIRST_NUMBER@@": str(numbering["main_first_number"]),
-        "@@FOREIGN_ABSTRACT@@": render_foreign_abstract(spec),
-        "@@LIST_OF_TABLES@@": render_list_of_tables(spec),
-        "@@LIST_OF_FIGURES@@": render_list_of_figures(spec),
+        "@@PRESENTATION@@": render_presentation(spec),
         "@@BODY@@": render_body(spec),
-        "@@APPENDICES@@": render_appendices(spec),
+        "@@FINAL@@": render_final(spec),
     }
     rendered = template
     for marker, value in replacements.items():

@@ -27,7 +27,8 @@ The generator is split by responsibility:
 * `configuration.py`: typed generation configuration.
 * `corpus.py`: corpus orchestration and flat output management.
 * `specification.py`: deterministic content and layout specification.
-* `latex_renderer.py`: LaTeX rendering.
+* `document_structure.py`: canonical ordered thesis blocks.
+* `latex_renderer.py`: ordered-block LaTeX rendering.
 * `assets.py`: deterministic synthetic PNG generation.
 * `compiler.py`: `latexmk` execution and PDF delivery.
 * `mutations.py`: controlled rule violations.

@@ -6,6 +6,7 @@ import hashlib
 import random
 
 from configuration import GenerationConfig
+from document_structure import make_valid_structure
 from mutations import (
     EXHAUSTIVE_COMBINATION_COUNT,
     apply_mutations,
@@ -15,7 +16,7 @@ from mutations import (
 )
 
 
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 7
 
 DEVELOPMENT_CHAPTER_TOPICS = (
     "Fundamentos de ejemplo",
@@ -206,28 +207,12 @@ def generate_spec(
     )
     layout, mutations = apply_mutations(base_layout, mutation_ids)
 
-    structure = {
-        "presentation": {
-            "initial_blank": False,
-            "title_page": True,
-            "dedication_acknowledgments": True,
-            "approval_page": True,
-            "table_of_contents": True,
-            "spanish_abstract": True,
-            "foreign_abstract": include_foreign_abstract,
-            "list_of_tables": table_count > 0,
-            "list_of_figures": figure_count > 0,
-            "list_of_abbreviations": True,
-        },
-        "body": {
-            "chapter_roles": [chapter["role"] for chapter in chapters],
-        },
-        "final": {
-            "bibliography": True,
-            "appendices": include_appendices,
-            "final_blank": False,
-        },
-    }
+    structure = make_valid_structure(
+        include_foreign_abstract=include_foreign_abstract,
+        has_tables=table_count > 0,
+        has_figures=figure_count > 0,
+        include_appendices=include_appendices,
+    )
 
     thesis_id = f"thesis_{corpus_index:04d}"
     return {
