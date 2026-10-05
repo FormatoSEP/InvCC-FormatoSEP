@@ -4,6 +4,16 @@
 # PDF files
 *.pdf
 
+# Generated data files
+*.csv
+
+# LaTeX generated files
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
