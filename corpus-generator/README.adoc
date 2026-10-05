@@ -59,6 +59,8 @@ A valid thesis contains, in order:
 Blank initial and final pages are optional and are not generated. Conditional
 error cases include the content needed to make their violation real, such as
 tables for a missing table list or appendices for an invalid final-part order.
+The foreign-language abstract is optional. A list of abbreviations is allowed
+even when no abbreviation appears in the body.
 
 `errors.yaml` is the human-readable catalog of implemented errors. The valid
 layout and mutation thresholds come from `rules.json`.

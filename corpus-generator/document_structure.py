@@ -25,7 +25,7 @@ PART_ORDER = ("presentation", "body", "final")
 
 def make_valid_structure(
     *,
-    foreign_abstract_required: bool,
+    include_foreign_abstract: bool,
     has_tables: bool,
     has_figures: bool,
     include_appendices: bool,
@@ -38,7 +38,7 @@ def make_valid_structure(
         TABLE_OF_CONTENTS,
         SPANISH_ABSTRACT,
     ]
-    if foreign_abstract_required:
+    if include_foreign_abstract:
         presentation.append(FOREIGN_ABSTRACT)
     if has_tables:
         presentation.append(LIST_OF_TABLES)

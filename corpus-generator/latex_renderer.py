@@ -117,6 +117,7 @@ def render_title_page(spec: dict) -> str:
     year = latex_escape(spec["year"])
     return "\n".join(
         (
+            r"\synthetictitlepagetrue",
             r"\begin{titlepage}",
             r"  \begin{center}",
             r"    \MakeUppercase{\large Universidad de Costa Rica}\\",
@@ -141,6 +142,7 @@ def render_title_page(spec: dict) -> str:
             f"    {year}\\par}}",
             r"  \end{center}",
             r"\end{titlepage}",
+            r"\synthetictitlepagefalse",
             "",
             r"\setcounter{page}{2}",
         )
@@ -309,10 +311,23 @@ def render_presentation_block(block_id: str, spec: dict) -> str:
 
 def render_presentation(spec: dict) -> str:
     """Render presentation blocks in their specified order."""
-    return "\n\n".join(
+    numbering = spec["layout"]["numbering"]
+    blocks = [
+        "\n".join(
+            (
+                "% Preliminary pages: lowercase Roman numerals in the footer.",
+                r"\clearpage",
+                r"\syntheticmaincontentfalse",
+                "\\pagenumbering"
+                f"{{{latex_numbering_style(numbering['preliminary_style'])}}}",
+            )
+        )
+    ]
+    blocks.extend(
         render_presentation_block(block_id, spec)
         for block_id in spec["structure"]["presentation"]
     )
+    return "\n\n".join(blocks)
 
 
 def render_body(spec: dict) -> str:
@@ -343,6 +358,15 @@ def render_body(spec: dict) -> str:
             render_chapter(chapter, figures, tables)
             for chapter in matching_chapters
         )
+
+    blocks.append(
+        "\n".join(
+            (
+                r"\clearpage",
+                r"\xdef\SyntheticNextMainPage{\number\value{page}}",
+            )
+        )
+    )
 
     return "\n\n".join(blocks)
 
@@ -396,10 +420,23 @@ def render_final_block(block_id: str) -> str:
 
 def render_final(spec: dict) -> str:
     """Render final-part blocks in their specified order."""
-    return "\n\n".join(
+    numbering = spec["layout"]["numbering"]
+    blocks = [
+        "\n".join(
+            (
+                r"\clearpage",
+                r"\syntheticmaincontenttrue",
+                "\\pagenumbering"
+                f"{{{latex_numbering_style(numbering['main_style'])}}}",
+                r"\setcounter{page}{\SyntheticNextMainPage}",
+            )
+        )
+    ]
+    blocks.extend(
         render_final_block(block_id)
         for block_id in spec["structure"]["final"]
     )
+    return "\n\n".join(blocks)
 
 
 def render_document(spec: dict) -> str:
@@ -495,9 +532,6 @@ def render_thesis(template: str, spec: dict) -> str:
         ),
         "@@MAIN_PAGE_NUMBER_PLACEMENT@@": render_main_page_number_placement(
             numbering
-        ),
-        "@@PRELIMINARY_NUMBERING_STYLE@@": latex_numbering_style(
-            numbering["preliminary_style"]
         ),
         "@@DOCUMENT@@": render_document(spec),
     }

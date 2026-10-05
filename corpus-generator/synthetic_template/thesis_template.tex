@@ -40,7 +40,9 @@
 % margins. This keeps margin and page-number mutations isolated.
 \newif\ifsyntheticmaincontent
 \newif\ifsyntheticshowtitlepage
+\newif\ifsynthetictitlepage
 \syntheticmaincontentfalse
+\synthetictitlepagefalse
 @@TITLE_PAGE_VISIBILITY@@
 
 \newcommand{\SyntheticPreliminaryPageNumber}{%
@@ -60,7 +62,7 @@
   \ifsyntheticmaincontent
     \SyntheticMainPageNumber
   \else
-    \ifnum\value{page}=1
+    \ifsynthetictitlepage
       \ifsyntheticshowtitlepage
         \SyntheticPreliminaryPageNumber
       \fi
@@ -76,9 +78,6 @@
 \pagestyle{empty}
 
 \begin{document}
-
-% Preliminary pages: lowercase Roman numerals centered in the footer.
-\pagenumbering{@@PRELIMINARY_NUMBERING_STYLE@@}
 
 @@DOCUMENT@@
 

@@ -51,10 +51,6 @@ STRUCTURE_REMOVALS = {
         "presentation",
         structure.SPANISH_ABSTRACT,
     ),
-    "structure.presentation.foreign_abstract.missing": (
-        "presentation",
-        structure.FOREIGN_ABSTRACT,
-    ),
     "structure.presentation.list_of_tables.missing": (
         "presentation",
         structure.LIST_OF_TABLES,
@@ -155,9 +151,22 @@ def apply_mutation(
 
     order_target = STRUCTURE_ORDER_TARGETS.get(mutation_id)
     if order_target is not None:
-        document_structure[order_target] = shuffled_order(
-            document_structure[order_target], seed, mutation_id
-        )
+        values = document_structure[order_target]
+        if order_target == "part_order":
+            document_structure[order_target] = [
+                "body",
+                "presentation",
+                "final",
+            ]
+        elif order_target == "presentation":
+            document_structure[order_target] = [
+                values[0],
+                *shuffled_order(values[1:], seed, mutation_id),
+            ]
+        else:
+            document_structure[order_target] = shuffled_order(
+                values, seed, mutation_id
+            )
         return
 
     raise ValueError(f"Unknown mutation: {mutation_id}")
