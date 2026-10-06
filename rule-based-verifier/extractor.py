@@ -12,14 +12,35 @@ def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
         if raw_block["type"] != 0:
             continue
 
-        lines = [
-            TextLine(
-                text="".join(span["text"] for span in raw_line["spans"]),
-                bounding_box=tuple(raw_line["bbox"]),
+        lines: list[TextLine] = []
+        for raw_line in raw_block["lines"]:
+            spans = [
+                span
+                for span in raw_line["spans"]
+                if span["text"].strip()
+            ]
+            if not spans:
+                continue
+
+            weights = [len(span["text"].strip()) for span in spans]
+            total_weight = sum(weights)
+            font_size = sum(
+                span["size"] * weight
+                for span, weight in zip(spans, weights)
+            ) / total_weight
+            baseline_y = sum(
+                span["origin"][1] * weight
+                for span, weight in zip(spans, weights)
+            ) / total_weight
+
+            lines.append(
+                TextLine(
+                    text="".join(span["text"] for span in spans),
+                    bounding_box=tuple(raw_line["bbox"]),
+                    font_size=font_size,
+                    baseline_y=baseline_y,
+                )
             )
-            for raw_line in raw_block["lines"]
-            if any(span["text"].strip() for span in raw_line["spans"])
-        ]
 
         if lines:
             text_blocks.append(

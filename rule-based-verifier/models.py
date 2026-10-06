@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 class TextLine:
     text: str
     bounding_box: tuple[float, float, float, float]
+    font_size: float | None = None
+    baseline_y: float | None = None
 
 
 @dataclass

@@ -15,6 +15,10 @@ POINTS_PER_CM = 72 / 2.54
 MARGIN_TOLERANCE_CM = 0.05
 MIN_BODY_LINES = 5
 MIN_BODY_LINE_WIDTH_RATIO = 0.45
+BODY_FONT_SIZE_TOLERANCE = 0.5
+BODY_MINIMUM_GAP_FACTOR = 1.0
+BODY_MAXIMUM_GAP_FACTOR = 2.5
+BODY_MINIMUM_HORIZONTAL_OVERLAP = 0.5
 MAX_RUNNING_HEADER_HEIGHT_CM = 2.0
 RUNNING_HEADER_Y_TOLERANCE_POINTS = 3.0
 MIN_RUNNING_HEADER_PAGES = 2
@@ -133,14 +137,40 @@ def percentile(values: list[float], position: float) -> float:
     return ordered[index]
 
 
-def estimate_body_horizontal_margins(
+def horizontal_overlap_ratio(first: TextLine, second: TextLine) -> float:
+    first_x0, _, first_x1, _ = first.bounding_box
+    second_x0, _, second_x1, _ = second.bounding_box
+    overlap = max(0.0, min(first_x1, second_x1) - max(first_x0, second_x0))
+    smaller_width = min(first_x1 - first_x0, second_x1 - second_x0)
+    return overlap / smaller_width if smaller_width > 0 else 0.0
+
+
+def are_consecutive_body_lines(first: TextLine, second: TextLine) -> bool:
+    if (
+        first.font_size is None
+        or second.font_size is None
+        or first.baseline_y is None
+        or second.baseline_y is None
+    ):
+        return False
+    if abs(first.font_size - second.font_size) > BODY_FONT_SIZE_TOLERANCE:
+        return False
+    if horizontal_overlap_ratio(first, second) < BODY_MINIMUM_HORIZONTAL_OVERLAP:
+        return False
+
+    average_size = (first.font_size + second.font_size) / 2
+    if average_size <= 0:
+        return False
+    gap_factor = (second.baseline_y - first.baseline_y) / average_size
+    return BODY_MINIMUM_GAP_FACTOR <= gap_factor <= BODY_MAXIMUM_GAP_FACTOR
+
+
+def body_text_lines(
     page: Page, excluded_block_ids: set[int] | None = None
-) -> dict[str, float] | None:
-    body_lines = []
+) -> list[TextLine]:
+    candidate_lines: list[TextLine] = []
 
     for block in relevant_blocks(page, excluded_block_ids):
-        if len(block.lines) < 3:
-            continue
         if re.match(r"^\s*\d+[.)]\s", block.text):
             continue
 
@@ -151,7 +181,37 @@ def estimate_body_horizontal_margins(
             is_long = x1 - x0 >= page.width * MIN_BODY_LINE_WIDTH_RATIO
             is_table_of_contents = line.text.count(".") >= 4
             if is_long and not is_table_of_contents:
-                body_lines.append(line)
+                candidate_lines.append(line)
+
+    candidate_lines.sort(
+        key=lambda line: (
+            line.baseline_y if line.baseline_y is not None else 0,
+            line.bounding_box[0],
+        )
+    )
+    groups: list[list[TextLine]] = []
+    current_group: list[TextLine] = []
+    for line in candidate_lines:
+        if current_group and are_consecutive_body_lines(
+            current_group[-1], line
+        ):
+            current_group.append(line)
+            continue
+
+        if len(current_group) >= MIN_BODY_LINES:
+            groups.append(current_group)
+        current_group = [line]
+
+    if len(current_group) >= MIN_BODY_LINES:
+        groups.append(current_group)
+
+    return [line for group in groups for line in group]
+
+
+def estimate_body_horizontal_margins(
+    page: Page, excluded_block_ids: set[int] | None = None
+) -> dict[str, float] | None:
+    body_lines = body_text_lines(page, excluded_block_ids)
 
     if len(body_lines) < MIN_BODY_LINES:
         return None
@@ -164,6 +224,21 @@ def estimate_body_horizontal_margins(
         "right": points_to_cm(
             page.width - percentile(right_edges, 0.90)
         ),
+    }
+
+
+def estimate_body_vertical_margins(
+    page: Page, excluded_block_ids: set[int] | None = None
+) -> dict[str, float] | None:
+    body_lines = body_text_lines(page, excluded_block_ids)
+    if len(body_lines) < MIN_BODY_LINES:
+        return None
+
+    top_edge = min(line.bounding_box[1] for line in body_lines)
+    bottom_edge = max(line.bounding_box[3] for line in body_lines)
+    return {
+        "top": points_to_cm(top_edge),
+        "bottom": points_to_cm(page.height - bottom_edge),
     }
 
 
@@ -229,7 +304,9 @@ def horizontal_roles(
 
 
 def verify_margins(
-    document: Document, rule: dict[str, Any]
+    document: Document,
+    rule: dict[str, Any],
+    verify_vertical_maximums: bool = True,
 ) -> VerificationResult:
     violations: list[Violation] = []
     top_minimum = float(rule["top"]["min"])
@@ -239,6 +316,16 @@ def verify_margins(
         for page in document.pages
         if (
             margins := estimate_body_horizontal_margins(
+                page, running_headers
+            )
+        )
+        is not None
+    }
+    body_vertical_margins = {
+        page.number: margins
+        for page in document.pages
+        if (
+            margins := estimate_body_vertical_margins(
                 page, running_headers
             )
         )
@@ -269,6 +356,26 @@ def verify_margins(
         violations.append(
             Violation(None, "margin", messages[layout.mode])
         )
+
+    if verify_vertical_maximums and len(body_vertical_margins) >= 3:
+        maximum_tolerance = float(rule["vertical_maximum_tolerance"])
+        for side in ("top", "bottom"):
+            observed = min(
+                margins[side]
+                for margins in body_vertical_margins.values()
+            )
+            maximum = float(rule[side]["max"])
+            if observed > maximum + maximum_tolerance:
+                violations.append(
+                    Violation(
+                        None,
+                        "margin",
+                        (
+                            f"Body {side} margin is at least "
+                            f"{observed:.2f} cm; maximum is {maximum:.2f} cm"
+                        ),
+                    )
+                )
 
     for page in document.pages:
         minimum_margins = measure_minimum_margins(page, running_headers)

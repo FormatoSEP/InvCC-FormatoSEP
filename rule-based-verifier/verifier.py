@@ -1,6 +1,10 @@
 from typing import Any
 
-from document_structure_verifier import verify_thesis_structure
+from document_structure_verifier import (
+    find_section_pages,
+    verify_thesis_structure,
+)
+from line_spacing_verifier import verify_line_spacing
 from margin_verifier import verify_margins
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import verify_page_numbering
@@ -12,11 +16,6 @@ def verify_document(
     document: Document, rules: dict[str, Any]
 ) -> VerificationResult:
     violations: list[Violation] = []
-
-    margin_rule = rules.get("margin")
-    if margin_rule is not None:
-        result = verify_margins(document, margin_rule)
-        violations.extend(result.violations)
 
     page_size_rule = rules.get("page_size")
     if page_size_rule is not None:
@@ -40,6 +39,29 @@ def verify_document(
             )
             structure_violations.extend(result.violations)
         violations.extend(structure_violations)
+
+    margin_rule = rules.get("margin")
+    if margin_rule is not None:
+        body_structure_problems = (
+            "introduction",
+            "conclusions",
+            "development sections",
+        )
+        body_structure_is_usable = (
+            boundary is not None
+            and boundary.status == "detected"
+            and not any(
+                problem in violation.message.lower()
+                for violation in structure_violations
+                for problem in body_structure_problems
+            )
+        )
+        result = verify_margins(
+            document,
+            margin_rule,
+            verify_vertical_maximums=body_structure_is_usable,
+        )
+        violations.extend(result.violations)
 
     page_numbering_rule = rules.get("page_numbering")
     if page_numbering_rule is not None:
@@ -65,5 +87,75 @@ def verify_document(
                 boundary.page_number,
             )
             violations.extend(result.violations)
+
+    line_spacing_rule = rules.get("line_spacing")
+    if line_spacing_rule is not None and structure_rule is None:
+        violations.append(
+            Violation(
+                None,
+                "line_spacing",
+                "Line-spacing verification requires a document-structure rule",
+            )
+        )
+    elif line_spacing_rule is not None:
+        line_spacing_start_page = None
+        if boundary is not None and boundary.status == "detected":
+            line_spacing_start_page = boundary.page_number
+        elif boundary is not None and boundary.matching_entries:
+            bookmark_pages = {
+                entry.page_number
+                for entry in boundary.matching_entries
+            }
+            if len(bookmark_pages) == 1:
+                line_spacing_start_page = bookmark_pages.pop()
+
+        if line_spacing_start_page is None:
+            violations.append(
+                Violation(
+                    None,
+                    "line_spacing",
+                    "Line spacing could not be determined because the start of the main content is unknown",
+                )
+            )
+            return VerificationResult(violations=violations)
+
+        bibliography_rule = next(
+            section
+            for section in structure_rule["final_sections"]
+            if section["id"] == "bibliography"
+        )
+        bibliography_pages = find_section_pages(
+            document,
+            bibliography_rule["patterns"],
+            line_spacing_start_page,
+            len(document.pages),
+        )
+        body_end_page = (
+            bibliography_pages[0] - 1
+            if bibliography_pages
+            else len(document.pages)
+        )
+        misplaced_presentation_pages = [
+            page
+            for section in structure_rule["presentation_sections"]
+            for page in find_section_pages(
+                document,
+                section["patterns"],
+                line_spacing_start_page,
+                len(document.pages),
+            )
+        ]
+        if misplaced_presentation_pages:
+            body_end_page = min(
+                body_end_page,
+                min(misplaced_presentation_pages) - 1,
+            )
+        result = verify_line_spacing(
+            document,
+            line_spacing_rule,
+            line_spacing_start_page,
+            body_end_page,
+        )
+        violations.extend(result.violations)
 
     return VerificationResult(violations=violations)

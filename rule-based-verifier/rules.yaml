@@ -2,6 +2,9 @@
 margin:
   unit: cm
   inner: 3.5
+  # Text extraction does not reveal the configured page margin directly. This
+  # allowance avoids treating headings and the last partial line as the margin.
+  vertical_maximum_tolerance: 0.55
   horizontal_layout:
     symmetry_tolerance: 0.25
     allowed_modes:
@@ -26,6 +29,22 @@ page_size:
   tolerance: # Standard sizes: US Letter 21.59 × 27.94 cm, A4 21.0 × 29.7 cm. The tolerance allows both sizes.
     width: 0.6
     height: 1.7
+
+# "El texto de la tesis debe ir espaciado de manera conveniente, usando lo que,
+# en términos mecanográficos, se conoce como espacio y medio o doble espacio."
+line_spacing:
+  allowed_factors:
+    - 1.5
+    - 2.0
+  tolerance: 0.15
+  minimum_line_pairs: 10
+  minimum_pairs_per_group: 2
+  minimum_compliance_ratio: 0.90
+  font_size_tolerance: 0.5
+  minimum_gap_factor: 1.0
+  maximum_gap_factor: 2.5
+  minimum_line_width_ratio: 0.35
+  minimum_horizontal_overlap_ratio: 0.50
 
 document_structure:
   main_content_markers:
