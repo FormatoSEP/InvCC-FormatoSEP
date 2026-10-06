@@ -51,12 +51,7 @@
 @@TITLE_PAGE_VISIBILITY@@
 
 \newcommand{\SyntheticPreliminaryPageNumber}{%
-  \AtPageLowerLeft{%
-    \put(
-      \LenToUnit{\dimexpr\paperwidth/2\relax},
-      \LenToUnit{@@PRELIMINARY_BOTTOM_DISTANCE_CM@@cm}
-    ){\makebox[0pt][c]{\normalfont\normalsize\thepage}}%
-  }%
+@@PRELIMINARY_PAGE_NUMBER_PLACEMENT@@
 }
 
 \newcommand{\SyntheticMainPageNumber}{%

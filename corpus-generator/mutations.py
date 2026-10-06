@@ -9,20 +9,36 @@ import document_structure as structure
 
 LAYOUT_MUTATIONS = {
     "margin.inner.too_small": ("margins", "inner_cm", 3.0),
+    "margin.inner.too_large": ("margins", "inner_cm", 4.0),
     "margin.outer.too_small": ("margins", "outer_cm", 1.5),
+    "margin.outer.too_large": ("margins", "outer_cm", 3.1),
+    "margin.top.too_small": ("margins", "top_cm", 2.0),
+    "margin.top.too_large": ("margins", "top_cm", 3.5),
+    "margin.bottom.too_small": ("margins", "bottom_cm", 2.0),
+    "margin.bottom.too_large": ("margins", "bottom_cm", 3.5),
+    "line_spacing.too_small": ("line_spacing", "factor", 1.0),
+    "line_spacing.too_large": ("line_spacing", "factor", 2.25),
     "numbering.title.visible": ("numbering", "title_visible", True),
     "numbering.preliminary.wrong_style": (
         "numbering",
         "preliminary_style",
         "arabic",
     ),
+    "numbering.preliminary.wrong_position": (
+        "numbering",
+        "preliminary_position",
+        "top_center",
+    ),
     "numbering.main.wrong_position": (
         "numbering",
         "main_position",
         "top_left",
     ),
-    "line_spacing.too_small": ("line_spacing", "factor", 1.0),
-    "line_spacing.too_large": ("line_spacing", "factor", 2.25),
+    "numbering.main.wrong_style": (
+        "numbering",
+        "main_style",
+        "lower_roman",
+    ),
 }
 
 STRUCTURE_ORDER_TARGETS = {
@@ -73,8 +89,22 @@ STRUCTURE_REMOVALS = {
 
 LOW_LEVEL_MUTATION_IDS = (
     *LAYOUT_MUTATIONS,
-    *STRUCTURE_ORDER_TARGETS,
-    *STRUCTURE_REMOVALS,
+    "structure.order.wrong",
+    "structure.presentation.order.wrong",
+    "structure.presentation.title_page.missing",
+    "structure.presentation.dedication_acknowledgments.missing",
+    "structure.presentation.approval_page.missing",
+    "structure.presentation.table_of_contents.missing",
+    "structure.presentation.spanish_abstract.missing",
+    "structure.presentation.list_of_tables.missing",
+    "structure.presentation.list_of_figures.missing",
+    "structure.presentation.list_of_abbreviations.missing",
+    "structure.body.order.wrong",
+    "structure.body.introduction.missing",
+    "structure.body.development.missing",
+    "structure.body.conclusions.missing",
+    "structure.final.order.wrong",
+    "structure.final.bibliography.missing",
 )
 GENERATION_CASES = (None, *LOW_LEVEL_MUTATION_IDS)
 
@@ -109,7 +139,7 @@ def make_valid_layout(rules: dict, *, seed: int) -> dict:
             "title_visible": bool(numbering["title_page"]["visible_number"]),
             "preliminary_style": preliminary["style"],
             "preliminary_position": preliminary["position"],
-            "preliminary_bottom_distance_cm": max(
+            "preliminary_edge_distance_cm": max(
                 2.5, float(preliminary["minimum_bottom_distance"])
             ),
             "main_style": main["style"],

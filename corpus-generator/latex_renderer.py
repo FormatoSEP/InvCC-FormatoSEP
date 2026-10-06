@@ -321,7 +321,7 @@ def render_presentation(spec: dict) -> str:
     blocks = [
         "\n".join(
             (
-                "% Preliminary pages: lowercase Roman numerals in the footer.",
+                "% Preliminary page numbering.",
                 r"\clearpage",
                 r"\syntheticmaincontentfalse",
                 "\\pagenumbering"
@@ -344,7 +344,7 @@ def render_body(spec: dict) -> str:
     blocks = [
         "\n".join(
             (
-                "% Main content: Arabic numerals in the upper-right corner.",
+                "% Main-content page numbering.",
                 r"\clearpage",
                 r"\syntheticmaincontenttrue",
                 "\\pagenumbering"
@@ -507,6 +507,31 @@ def render_line_spacing(factor: float) -> str:
         raise ValueError(f"Unsupported line-spacing factor: {factor}") from error
 
 
+def render_preliminary_page_number_placement(numbering: dict) -> str:
+    """Render preliminary page numbers at the configured vertical edge."""
+    position = numbering["preliminary_position"]
+    distance = cm(numbering["preliminary_edge_distance_cm"])
+    if position == "bottom_center":
+        y_coordinate = f"{distance}cm"
+    elif position == "top_center":
+        y_coordinate = rf"\dimexpr\paperheight-{distance}cm\relax"
+    else:
+        raise ValueError(
+            f"Unsupported preliminary page-number position: {position}"
+        )
+
+    return "\n".join(
+        (
+            r"  \AtPageLowerLeft{%",
+            r"    \put(",
+            r"      \LenToUnit{\dimexpr\paperwidth/2\relax},",
+            rf"      \LenToUnit{{{y_coordinate}}}",
+            r"    ){\makebox[0pt][c]{\normalfont\normalsize\thepage}}%",
+            r"  }%",
+        )
+    )
+
+
 def render_main_page_number_placement(numbering: dict) -> str:
     """Render the absolute placement command for main-content page numbers."""
     position = numbering["main_position"]
@@ -549,8 +574,8 @@ def render_thesis(template: str, spec: dict) -> str:
             if numbering["title_visible"]
             else r"\syntheticshowtitlepagefalse"
         ),
-        "@@PRELIMINARY_BOTTOM_DISTANCE_CM@@": cm(
-            numbering["preliminary_bottom_distance_cm"]
+        "@@PRELIMINARY_PAGE_NUMBER_PLACEMENT@@": (
+            render_preliminary_page_number_placement(numbering)
         ),
         "@@MAIN_PAGE_NUMBER_PLACEMENT@@": render_main_page_number_placement(
             numbering
