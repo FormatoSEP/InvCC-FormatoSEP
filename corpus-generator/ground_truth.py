@@ -9,6 +9,7 @@ from pathlib import Path
 CSV_FIELDS = (
     "document_id",
     "violates_margin",
+    "violates_line_spacing",
     "violates_page_numbering",
     "violates_structure",
     "violation_ids",
@@ -22,6 +23,7 @@ def row_from_metadata(metadata: dict) -> dict:
     return {
         "document_id": metadata["id"],
         "violates_margin": int(group == "margin"),
+        "violates_line_spacing": int(group == "line_spacing"),
         "violates_page_numbering": int(group == "numbering"),
         "violates_structure": int(group == "structure"),
         "violation_ids": violation_id,

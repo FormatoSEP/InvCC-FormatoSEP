@@ -4,6 +4,10 @@ margin:
   outer:
     - too_small
 
+line_spacing:
+  - too_small
+  - too_large
+
 numbering:
   title:
     - visible

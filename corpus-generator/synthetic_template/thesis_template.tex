@@ -27,14 +27,19 @@
   urlcolor=blue
 ]{hyperref}
 
-\singlespacing
 \setlength{\emergencystretch}{2em}
+\raggedbottom
+
+\newenvironment{syntheticparagraph}
+  {\par@@LINE_SPACING@@}
+  {\par}
 
 \titleformat{\chapter}[display]
   {\normalfont\LARGE\bfseries\centering}
   {\chaptertitlename\ \thechapter}
   {20pt}
   {\Huge}
+\titlespacing*{\chapter}{0pt}{50pt}{40pt}
 
 % Page numbers are anchored to physical page edges, independently of the body
 % margins. This keeps margin and page-number mutations isolated.

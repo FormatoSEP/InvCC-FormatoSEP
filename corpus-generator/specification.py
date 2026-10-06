@@ -218,7 +218,7 @@ def generate_spec(
             )
             order_rng.shuffle(section["items"])
 
-    base_layout = make_valid_layout(rules)
+    base_layout = make_valid_layout(rules, seed=thesis_seed)
     base_structure = make_valid_structure(
         include_foreign_abstract=include_foreign_abstract,
         has_tables=table_count > 0,

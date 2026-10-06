@@ -34,7 +34,13 @@ def make_paragraph(item: dict) -> str:
             " Esta fuente sintética se incluye como "
             "ejemplo~\\cite{referencia-sintetica}."
         )
-    return paragraph
+    return "\n".join(
+        (
+            r"\begin{syntheticparagraph}",
+            paragraph,
+            r"\end{syntheticparagraph}",
+        )
+    )
 
 
 def render_figure(figure: dict) -> str:
@@ -487,6 +493,20 @@ def latex_numbering_style(style: str) -> str:
         raise ValueError(f"Unsupported page-numbering style: {style}") from error
 
 
+def render_line_spacing(factor: float) -> str:
+    """Map a semantic line-spacing factor to a setspace command."""
+    commands = {
+        1.0: r"\singlespacing",
+        1.5: r"\onehalfspacing",
+        2.0: r"\doublespacing",
+        2.25: r"\setstretch{1.86}",
+    }
+    try:
+        return commands[factor]
+    except KeyError as error:
+        raise ValueError(f"Unsupported line-spacing factor: {factor}") from error
+
+
 def render_main_page_number_placement(numbering: dict) -> str:
     """Render the absolute placement command for main-content page numbers."""
     position = numbering["main_position"]
@@ -516,12 +536,14 @@ def render_main_page_number_placement(numbering: dict) -> str:
 def render_thesis(template: str, spec: dict) -> str:
     """Fill all template markers from a complete thesis specification."""
     margins = spec["layout"]["margins"]
+    line_spacing = spec["layout"]["line_spacing"]
     numbering = spec["layout"]["numbering"]
     replacements = {
         "@@MARGIN_INNER_CM@@": cm(margins["inner_cm"]),
         "@@MARGIN_OUTER_CM@@": cm(margins["outer_cm"]),
         "@@MARGIN_TOP_CM@@": cm(margins["top_cm"]),
         "@@MARGIN_BOTTOM_CM@@": cm(margins["bottom_cm"]),
+        "@@LINE_SPACING@@": render_line_spacing(line_spacing["factor"]),
         "@@TITLE_PAGE_VISIBILITY@@": (
             r"\syntheticshowtitlepagetrue"
             if numbering["title_visible"]

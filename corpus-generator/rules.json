@@ -15,6 +15,12 @@
       "max": 3.0
     }
   },
+  "line_spacing": {
+    "allowed_factors": [
+      1.5,
+      2.0
+    ]
+  },
   "page_numbering": {
     "unit": "cm",
     "title_page": {

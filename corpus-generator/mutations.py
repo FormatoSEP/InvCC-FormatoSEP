@@ -21,6 +21,8 @@ LAYOUT_MUTATIONS = {
         "main_position",
         "top_left",
     ),
+    "line_spacing.too_small": ("line_spacing", "factor", 1.0),
+    "line_spacing.too_large": ("line_spacing", "factor", 2.25),
 }
 
 STRUCTURE_ORDER_TARGETS = {
@@ -82,12 +84,14 @@ def midpoint(bounds: dict) -> float:
     return round((float(bounds["min"]) + float(bounds["max"])) / 2, 2)
 
 
-def make_valid_layout(rules: dict) -> dict:
-    """Create a valid concrete layout from the rule configuration."""
+def make_valid_layout(rules: dict, *, seed: int) -> dict:
+    """Create a seeded valid layout from the rule configuration."""
     margin = rules["margin"]
+    line_spacing = rules["line_spacing"]
     numbering = rules["page_numbering"]
     preliminary = numbering["preliminary_pages"]
     main = numbering["main_content"]
+    line_spacing_rng = random.Random(f"{seed}:line-spacing")
 
     return {
         "margins": {
@@ -95,6 +99,11 @@ def make_valid_layout(rules: dict) -> dict:
             "top_cm": midpoint(margin["top"]),
             "outer_cm": float(margin["outer"]["min"]),
             "bottom_cm": midpoint(margin["bottom"]),
+        },
+        "line_spacing": {
+            "factor": float(
+                line_spacing_rng.choice(line_spacing["allowed_factors"])
+            ),
         },
         "numbering": {
             "title_visible": bool(numbering["title_page"]["visible_number"]),
