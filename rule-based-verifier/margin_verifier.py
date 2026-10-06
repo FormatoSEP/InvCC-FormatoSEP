@@ -419,9 +419,6 @@ def verify_margins(
         minimum_margins = measure_minimum_margins(page, running_headers)
 
         if minimum_margins is None:
-            violations.append(
-                Violation(page.number, "margin", "No text blocks were found")
-            )
             continue
 
         expected_inner = float(rule["inner"])

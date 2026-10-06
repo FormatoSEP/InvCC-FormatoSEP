@@ -55,17 +55,33 @@ def is_number_text(text: str) -> bool:
 
 
 def find_number_candidates(page: Page) -> list[TextLine]:
-    """Find number-like text lines near the top or bottom page edge."""
+    """Find edge numbers, using position when extraction merges text blocks."""
 
     candidates: list[TextLine] = []
 
     for block in page.text_blocks:
         for line in block.lines:
-            _, y0, _, y1 = line.bounding_box
+            x0, y0, x1, y1 = line.bounding_box
             is_near_top = y0 <= page.height * PAGE_EDGE_REGION_RATIO
             is_near_bottom = y1 >= page.height * (1 - PAGE_EDGE_REGION_RATIO)
+            center = (x0 + x1) / 2
+            is_centered = points_to_cm(abs(center - page.width / 2)) <= CENTER_TOLERANCE_CM
+            is_at_horizontal_edge = (
+                center <= page.width * PAGE_EDGE_REGION_RATIO
+                or center >= page.width * (1 - PAGE_EDGE_REGION_RATIO)
+            )
+            # Page numbers may share a block with the last index entries.
+            is_isolated_or_in_number_region = (
+                len(block.lines) == 1
+                or (is_near_top and (is_centered or is_at_horizontal_edge))
+                or (is_near_bottom and is_centered)
+            )
 
-            if is_number_text(line.text) and (is_near_top or is_near_bottom):
+            if (
+                is_number_text(line.text)
+                and (is_near_top or is_near_bottom)
+                and is_isolated_or_in_number_region
+            ):
                 candidates.append(line)
 
     return candidates
@@ -76,7 +92,7 @@ def matches_number_style(text: str, style: str) -> bool:
 
     text = text.strip()
     if style == "lower_roman":
-        return bool(re.fullmatch(r"[ivxlcdm]+", text, re.IGNORECASE))
+        return bool(re.fullmatch(r"[ivxlcdm]+", text))
     if style == "arabic":
         return bool(re.fullmatch(r"\d+", text))
     raise ValueError(f"Unsupported page-number style: {style}")
@@ -90,9 +106,10 @@ def select_candidate(
 ) -> TextLine | None:
     """Select the expected page-number line and record value problems."""
 
+    edge_candidates = find_number_candidates(page)
     candidates = [
         line
-        for line in find_number_candidates(page)
+        for line in edge_candidates
         if matches_number_style(line.text, style)
     ]
     exact_matches = [
@@ -113,6 +130,22 @@ def select_candidate(
         return exact_matches[0]
 
     if not candidates:
+        if edge_candidates:
+            values = ", ".join(repr(line.text.strip()) for line in edge_candidates)
+            style_name = (
+                "lowercase Roman numerals"
+                if style == "lower_roman"
+                else "Arabic numerals"
+            )
+            violations.append(
+                Violation(
+                    page.number,
+                    "page_numbering",
+                    f"Page number uses the wrong style: {values}; "
+                    f"expected {style_name}",
+                )
+            )
+            return None
         violations.append(
             Violation(page.number, "page_numbering", "Page number is missing")
         )
