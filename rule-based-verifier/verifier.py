@@ -1,3 +1,5 @@
+"""Coordinate all configured checks for one extracted document."""
+
 from typing import Any
 
 from document_structure_verifier import (
@@ -15,6 +17,8 @@ from structure_detector import detect_main_content_start
 def verify_document(
     document: Document, rules: dict[str, Any]
 ) -> VerificationResult:
+    """Run enabled rules and return their combined violations."""
+
     violations: list[Violation] = []
 
     page_size_rule = rules.get("page_size")
@@ -114,7 +118,10 @@ def verify_document(
                 Violation(
                     None,
                     "line_spacing",
-                    "Line spacing could not be determined because the start of the main content is unknown",
+                    (
+                        "Line spacing could not be determined because the "
+                        "start of the main content is unknown"
+                    ),
                 )
             )
             return VerificationResult(violations=violations)

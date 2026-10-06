@@ -1,3 +1,5 @@
+"""Verify page-number values, styles, and positions."""
+
 import re
 from typing import Any
 
@@ -9,10 +11,14 @@ PAGE_EDGE_REGION_RATIO = 0.25
 
 
 def points_to_cm(points: float) -> float:
+    """Convert PDF points to centimeters."""
+
     return points / POINTS_PER_CM
 
 
 def to_roman(number: int) -> str:
+    """Convert a positive integer to a lowercase Roman numeral."""
+
     values = (
         (1000, "m"),
         (900, "cm"),
@@ -39,6 +45,8 @@ def to_roman(number: int) -> str:
 
 
 def is_number_text(text: str) -> bool:
+    """Return whether text could be an Arabic or Roman page number."""
+
     text = text.strip()
     return bool(
         re.fullmatch(r"\d+", text)
@@ -47,6 +55,8 @@ def is_number_text(text: str) -> bool:
 
 
 def find_number_candidates(page: Page) -> list[TextLine]:
+    """Find number-like text lines near the top or bottom page edge."""
+
     candidates: list[TextLine] = []
 
     for block in page.text_blocks:
@@ -62,6 +72,8 @@ def find_number_candidates(page: Page) -> list[TextLine]:
 
 
 def matches_number_style(text: str, style: str) -> bool:
+    """Return whether text follows the configured numbering style."""
+
     text = text.strip()
     if style == "lower_roman":
         return bool(re.fullmatch(r"[ivxlcdm]+", text, re.IGNORECASE))
@@ -76,6 +88,8 @@ def select_candidate(
     style: str,
     violations: list[Violation],
 ) -> TextLine | None:
+    """Select the expected page-number line and record value problems."""
+
     candidates = [
         line
         for line in find_number_candidates(page)
@@ -135,6 +149,8 @@ def verify_preliminary_position(
     rule: dict[str, Any],
     violations: list[Violation],
 ) -> None:
+    """Check a preliminary Roman number's centered bottom position."""
+
     x0, _, x1, y1 = number.bounding_box
     number_center = (x0 + x1) / 2
     center_difference = points_to_cm(abs(number_center - page.width / 2))
@@ -159,7 +175,10 @@ def verify_preliminary_position(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Page number is {bottom_distance:.2f} cm from the bottom; minimum is {minimum:.2f} cm",
+                (
+                    f"Page number is {bottom_distance:.2f} cm from the "
+                    f"bottom; minimum is {minimum:.2f} cm"
+                ),
             )
         )
 
@@ -170,6 +189,8 @@ def verify_main_position(
     rule: dict[str, Any],
     violations: list[Violation],
 ) -> None:
+    """Check a main-content number's top-right position."""
+
     x0, y0, x1, y1 = number.bounding_box
     number_center_x = (x0 + x1) / 2
     number_center_y = (y0 + y1) / 2
@@ -195,7 +216,10 @@ def verify_main_position(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Page number is {top_distance:.2f} cm from the top; minimum is {minimum_top:.2f} cm",
+                (
+                    f"Page number is {top_distance:.2f} cm from the top; "
+                    f"minimum is {minimum_top:.2f} cm"
+                ),
             )
         )
 
@@ -205,7 +229,10 @@ def verify_main_position(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Page number is {right_distance:.2f} cm from the right; minimum is {minimum_right:.2f} cm",
+                (
+                    f"Page number is {right_distance:.2f} cm from the right; "
+                    f"minimum is {minimum_right:.2f} cm"
+                ),
             )
         )
 
@@ -215,6 +242,8 @@ def verify_page_numbering(
     rule: dict[str, Any],
     main_content_start_page: int,
 ) -> VerificationResult:
+    """Verify hidden title numbering and visible preliminary/body numbers."""
+
     violations: list[Violation] = []
     title_page_rule = rule["title_page"]
     title_page = int(title_page_rule["physical_page"])

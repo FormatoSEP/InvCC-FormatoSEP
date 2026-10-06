@@ -1,3 +1,5 @@
+"""Extract the PDF information needed by the verifiers with PyMuPDF."""
+
 from pathlib import Path
 
 import pymupdf
@@ -6,6 +8,8 @@ from models import Document, OutlineEntry, Page, PageLabel, TextBlock, TextLine
 
 
 def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
+    """Convert one PyMuPDF page into text blocks and text lines."""
+
     text_blocks: list[TextBlock] = []
 
     for raw_block in pdf_page.get_text("dict")["blocks"]:
@@ -55,6 +59,8 @@ def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
 
 
 def extract_document(pdf_path: str | Path) -> Document:
+    """Open a PDF and return its pages, outline, and page labels."""
+
     pages: list[Page] = []
 
     with pymupdf.open(pdf_path) as pdf:

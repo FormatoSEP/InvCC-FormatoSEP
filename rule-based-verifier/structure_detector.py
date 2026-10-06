@@ -1,3 +1,5 @@
+"""Locate the deterministic boundary between preliminary and main pages."""
+
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -7,6 +9,8 @@ from models import Document, OutlineEntry
 
 @dataclass
 class BoundaryResult:
+    """The detected main-content boundary and supporting PDF metadata."""
+
     status: str
     page_number: int | None
     sources: list[str]
@@ -17,6 +21,8 @@ class BoundaryResult:
 def find_bookmark_candidates(
     document: Document, patterns: list[re.Pattern[str]]
 ) -> list[OutlineEntry]:
+    """Return outline entries whose titles mark the main content."""
+
     return [
         entry
         for entry in document.outline
@@ -25,6 +31,8 @@ def find_bookmark_candidates(
 
 
 def find_page_label_candidates(document: Document) -> list[int]:
+    """Return pages where an Arabic page-label range begins at one."""
+
     candidates: list[int] = []
     labels = sorted(document.page_labels, key=lambda label: label.start_page)
 
@@ -42,6 +50,8 @@ def find_page_label_candidates(document: Document) -> list[int]:
 def detect_main_content_start(
     document: Document, rule: dict[str, Any]
 ) -> BoundaryResult:
+    """Reconcile bookmark and page-label evidence for the body start."""
+
     patterns = [
         re.compile(pattern, re.IGNORECASE)
         for pattern in rule["main_content_markers"]

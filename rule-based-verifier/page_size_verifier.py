@@ -1,3 +1,5 @@
+"""Verify the physical dimensions of every PDF page."""
+
 from typing import Any
 
 from models import Document, VerificationResult, Violation
@@ -6,12 +8,16 @@ POINTS_PER_CM = 72 / 2.54
 
 
 def points_to_cm(points: float) -> float:
+    """Convert PDF points to centimeters."""
+
     return points / POINTS_PER_CM
 
 
 def verify_page_size(
     document: Document, rule: dict[str, Any]
 ) -> VerificationResult:
+    """Check every page against the configured width and height."""
+
     violations: list[Violation] = []
     expected_width = float(rule["width"])
     expected_height = float(rule["height"])

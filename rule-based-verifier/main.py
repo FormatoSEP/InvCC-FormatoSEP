@@ -1,3 +1,5 @@
+"""Command-line entry point for single-PDF and folder verification."""
+
 import sys
 from pathlib import Path
 from typing import Any
@@ -10,6 +12,8 @@ from verifier import verify_document
 
 
 def verify_pdf(pdf_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
+    """Verify one PDF and convert its result to report-ready data."""
+
     try:
         document = extract_document(pdf_path)
         result = verify_document(document, rules)
@@ -38,6 +42,8 @@ def verify_pdf(pdf_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
 
 
 def print_pdf_result(pdf_result: dict[str, Any]) -> None:
+    """Print one PDF result in a compact human-readable form."""
+
     if pdf_result["passed"]:
         print("Verification passed")
         return
@@ -57,6 +63,8 @@ def print_pdf_result(pdf_result: dict[str, Any]) -> None:
 def write_yaml_report(
     pdf_results: list[dict[str, Any]], output_path: Path
 ) -> None:
+    """Write deterministic verification results as a YAML report."""
+
     passed = sum(result["passed"] for result in pdf_results)
     report = {
         "summary": {
@@ -76,6 +84,8 @@ def write_yaml_report(
 
 
 def main() -> None:
+    """Parse command-line paths and run single or batch verification."""
+
     if len(sys.argv) not in (3, 4):
         print(
             "Usage: python main.py <rules.yaml> "

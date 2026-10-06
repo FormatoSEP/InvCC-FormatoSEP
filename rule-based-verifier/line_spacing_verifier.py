@@ -1,11 +1,14 @@
+"""Measure body-text line spacing from extracted PDF baselines."""
+
 import statistics
-from collections import defaultdict
 from typing import Any
 
 from models import Document, Page, TextLine, VerificationResult, Violation
 
 
 def horizontal_overlap_ratio(first: TextLine, second: TextLine) -> float:
+    """Return horizontal overlap relative to the shorter text line."""
+
     first_x0, _, first_x1, _ = first.bounding_box
     second_x0, _, second_x1, _ = second.bounding_box
     overlap = max(0.0, min(first_x1, second_x1) - max(first_x0, second_x0))
@@ -19,6 +22,8 @@ def spacing_ratio(
     page: Page,
     rule: dict[str, Any],
 ) -> float | None:
+    """Return baseline distance as a font-size factor for comparable lines."""
+
     if (
         first.font_size is None
         or second.font_size is None
@@ -59,6 +64,8 @@ def page_spacing_groups(
     page: Page,
     rule: dict[str, Any],
 ) -> list[list[float]]:
+    """Group consecutive, comparable line-spacing ratios on one page."""
+
     lines = sorted(
         (
             line
@@ -93,6 +100,8 @@ def is_allowed_spacing(
     allowed_factors: list[float],
     tolerance: float,
 ) -> bool:
+    """Return whether a spacing factor is within an allowed tolerance."""
+
     return any(
         abs(ratio - allowed) <= tolerance
         for allowed in allowed_factors
@@ -105,7 +114,9 @@ def verify_line_spacing(
     start_page: int,
     end_page: int,
 ) -> VerificationResult:
-    group_ratios_by_page: dict[int, list[float]] = defaultdict(list)
+    """Verify that enough body-text groups use an allowed line spacing."""
+
+    group_ratios: list[float] = []
     total_line_pairs = 0
 
     for page in document.pages:
@@ -114,9 +125,7 @@ def verify_line_spacing(
 
         for group in page_spacing_groups(page, rule):
             total_line_pairs += len(group)
-            group_ratios_by_page[page.number].append(
-                statistics.median(group)
-            )
+            group_ratios.append(statistics.median(group))
 
     minimum_line_pairs = int(rule["minimum_line_pairs"])
     if total_line_pairs < minimum_line_pairs:
@@ -132,22 +141,17 @@ def verify_line_spacing(
 
     allowed_factors = [float(value) for value in rule["allowed_factors"]]
     tolerance = float(rule["tolerance"])
-    all_group_ratios = [
-        ratio
-        for ratios in group_ratios_by_page.values()
-        for ratio in ratios
-    ]
     compliant_groups = sum(
         is_allowed_spacing(ratio, allowed_factors, tolerance)
-        for ratio in all_group_ratios
+        for ratio in group_ratios
     )
-    compliance_ratio = compliant_groups / len(all_group_ratios)
+    compliance_ratio = compliant_groups / len(group_ratios)
     minimum_compliance = float(rule["minimum_compliance_ratio"])
 
     if compliance_ratio >= minimum_compliance:
         return VerificationResult([])
 
-    measured_median = statistics.median(all_group_ratios)
+    measured_median = statistics.median(group_ratios)
     allowed_text = " or ".join(f"{value:.1f}" for value in allowed_factors)
     return VerificationResult(
         [

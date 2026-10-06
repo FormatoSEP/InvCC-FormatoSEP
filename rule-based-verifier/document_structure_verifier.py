@@ -1,3 +1,5 @@
+"""Verify the required sections and ordering of a thesis."""
+
 import re
 from typing import Any
 
@@ -5,11 +7,15 @@ from models import Document, Page, VerificationResult, Violation
 
 
 def page_text(page: Page) -> str:
+    """Return all text on a page with whitespace normalized."""
+
     text = " ".join(block.text for block in page.text_blocks)
     return re.sub(r"\s+", " ", text).strip()
 
 
 def compile_patterns(patterns: list[str]) -> list[re.Pattern[str]]:
+    """Compile case-insensitive regular expressions from the rule file."""
+
     return [re.compile(pattern, re.IGNORECASE) for pattern in patterns]
 
 
@@ -19,6 +25,8 @@ def find_section_pages(
     start_page: int,
     end_page: int,
 ) -> list[int]:
+    """Find section pages using bookmarks first and visible headings second."""
+
     compiled = compile_patterns(patterns)
     all_outline_pages = sorted(
         {
@@ -59,6 +67,8 @@ def verify_required_text(
     section_name: str,
     violations: list[Violation],
 ) -> bool:
+    """Record missing required text and return whether all patterns exist."""
+
     text = page_text(page)
     missing = [
         pattern
@@ -83,8 +93,9 @@ def verify_ordered_sections(
     end_page: int,
     violations: list[Violation],
     content_evidence: dict[str, bool] | None = None,
-) -> dict[str, int]:
-    found: dict[str, int] = {}
+) -> None:
+    """Verify that configured sections exist and occur in order."""
+
     previous_page = start_page - 1
 
     for section in sections:
@@ -131,7 +142,6 @@ def verify_ordered_sections(
             )
 
         page_number = pages[0]
-        found[section_id] = page_number
         if page_number <= previous_page:
             violations.append(
                 Violation(
@@ -151,14 +161,14 @@ def verify_ordered_sections(
                 violations,
             )
 
-    return found
-
 
 def detect_conditional_content(
     document: Document,
     sections: list[dict[str, Any]],
     start_page: int,
 ) -> dict[str, bool]:
+    """Detect content that makes a conditional presentation list mandatory."""
+
     pages = [page for page in document.pages if page.number >= start_page]
     evidence: dict[str, bool] = {}
 
@@ -195,6 +205,8 @@ def verify_thesis_structure(
     rule: dict[str, Any],
     main_content_start_page: int,
 ) -> VerificationResult:
+    """Check title, presentation, body, and final thesis sections."""
+
     violations: list[Violation] = []
     if not document.pages:
         return VerificationResult(
@@ -307,7 +319,10 @@ def verify_thesis_structure(
                 Violation(
                     None,
                     "document_structure",
-                    "The body does not contain enough development sections between introduction and conclusions",
+                    (
+                        "The body does not contain enough development "
+                        "sections between introduction and conclusions"
+                    ),
                 )
             )
 

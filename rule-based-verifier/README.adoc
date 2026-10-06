@@ -1,0 +1,72 @@
+= Rule-based Verifier
+
+Deterministic verifier for formatting and structural requirements in thesis
+PDFs. It extracts information with PyMuPDF, applies the rules in `rules.yaml`,
+and reports any violations it finds.
+
+== Installation
+
+[source,bash]
+----
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+----
+
+== Verify one PDF
+
+[source,bash]
+----
+python main.py rules.yaml thesis.pdf
+----
+
+If the document satisfies every rule, the program prints
+`Verification passed`. Otherwise, it prints the rule, the page when
+applicable, and the reason for the violation.
+
+== Verify a folder
+
+[source,bash]
+----
+python main.py rules.yaml ../corpus-generator/output/corpus
+----
+
+The program processes every PDF located directly in the folder in alphabetical
+order and generates `verification-results.yaml`. A different report path can
+be provided as a third argument:
+
+[source,bash]
+----
+python main.py rules.yaml path/to/theses results.yaml
+----
+
+Paths may be relative or absolute.
+
+== Report format
+
+[source,yaml]
+----
+summary:
+  total: 2
+  passed: 1
+  failed: 1
+documents:
+  - file: valid_thesis.pdf
+    passed: true
+    violations: []
+  - file: invalid_thesis.pdf
+    passed: false
+    violations:
+      - rule: margin
+        page: 4
+        message: Left inner margin is 3.00 cm; minimum is 3.50 cm
+----
+
+The default report is excluded from Git.
+
+== Data flow
+
+`PDF -> PyMuPDF -> Document/Page/TextBlock -> verifiers -> console or YAML`
+
+Rules are configured in `rules.yaml`. Every run with the same PDFs and rules
+produces the same decisions.

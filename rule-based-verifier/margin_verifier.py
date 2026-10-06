@@ -1,3 +1,5 @@
+"""Measure page margins while excluding page numbers and running headers."""
+
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -26,11 +28,15 @@ MIN_RUNNING_HEADER_PAGES = 2
 
 @dataclass
 class HorizontalLayout:
+    """The document's symmetric, fixed, or mirrored horizontal layout."""
+
     mode: str
     inner_side_by_parity: dict[int, str]
 
 
 def points_to_cm(points: float) -> float:
+    """Convert PDF points to centimeters."""
+
     return points / POINTS_PER_CM
 
 
@@ -39,6 +45,8 @@ def is_page_number_at_edge(
     bounding_box: tuple[float, float, float, float],
     page: Page,
 ) -> bool:
+    """Return whether edge text looks like a page number."""
+
     x0, y0, x1, y1 = bounding_box
     center = (x0 + x1) / 2
     is_number = re.fullmatch(r"\d+|[ivxlcdm]+", text, re.IGNORECASE)
@@ -52,12 +60,16 @@ def is_page_number_at_edge(
 
 
 def is_page_number(block: TextBlock, page: Page) -> bool:
+    """Return whether a complete text block is an edge page number."""
+
     return is_page_number_at_edge(
         block.text.strip(), block.bounding_box, page
     )
 
 
 def is_page_number_line(line: TextLine, page: Page) -> bool:
+    """Return whether a text line is an edge page number."""
+
     return is_page_number_at_edge(
         line.text.strip(), line.bounding_box, page
     )
@@ -66,6 +78,8 @@ def is_page_number_line(line: TextLine, page: Page) -> bool:
 def detect_running_headers(
     document: Document, top_margin_cm: float
 ) -> set[int]:
+    """Return identities of repeated text blocks in the header region."""
+
     top_limit = top_margin_cm * POINTS_PER_CM
     max_height = MAX_RUNNING_HEADER_HEIGHT_CM * POINTS_PER_CM
     groups: list[list[tuple[int, TextBlock]]] = []
@@ -96,6 +110,8 @@ def detect_running_headers(
 def relevant_blocks(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> list[TextBlock]:
+    """Return blocks after excluding running headers and page numbers."""
+
     excluded_block_ids = excluded_block_ids or set()
     return [
         block
@@ -108,6 +124,8 @@ def relevant_blocks(
 def measure_minimum_margins(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> dict[str, float] | None:
+    """Measure the closest relevant content to each page edge."""
+
     blocks = relevant_blocks(page, excluded_block_ids)
     content_lines = [
         line
@@ -132,12 +150,16 @@ def measure_minimum_margins(
 
 
 def percentile(values: list[float], position: float) -> float:
+    """Return a nearest-rank value at a zero-to-one position."""
+
     ordered = sorted(values)
     index = round((len(ordered) - 1) * position)
     return ordered[index]
 
 
 def horizontal_overlap_ratio(first: TextLine, second: TextLine) -> float:
+    """Return horizontal overlap relative to the shorter text line."""
+
     first_x0, _, first_x1, _ = first.bounding_box
     second_x0, _, second_x1, _ = second.bounding_box
     overlap = max(0.0, min(first_x1, second_x1) - max(first_x0, second_x0))
@@ -146,6 +168,8 @@ def horizontal_overlap_ratio(first: TextLine, second: TextLine) -> float:
 
 
 def are_consecutive_body_lines(first: TextLine, second: TextLine) -> bool:
+    """Return whether two lines plausibly belong to one body paragraph."""
+
     if (
         first.font_size is None
         or second.font_size is None
@@ -168,6 +192,8 @@ def are_consecutive_body_lines(first: TextLine, second: TextLine) -> bool:
 def body_text_lines(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> list[TextLine]:
+    """Return long lines belonging to groups of continuous body text."""
+
     candidate_lines: list[TextLine] = []
 
     for block in relevant_blocks(page, excluded_block_ids):
@@ -211,6 +237,8 @@ def body_text_lines(
 def estimate_body_horizontal_margins(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> dict[str, float] | None:
+    """Estimate left and right margins from body-text line edges."""
+
     body_lines = body_text_lines(page, excluded_block_ids)
 
     if len(body_lines) < MIN_BODY_LINES:
@@ -230,6 +258,8 @@ def estimate_body_horizontal_margins(
 def estimate_body_vertical_margins(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> dict[str, float] | None:
+    """Estimate top and bottom margins from body-text line edges."""
+
     body_lines = body_text_lines(page, excluded_block_ids)
     if len(body_lines) < MIN_BODY_LINES:
         return None
@@ -246,6 +276,8 @@ def classify_horizontal_layout(
     page_margins: dict[int, dict[str, float]],
     symmetry_tolerance: float,
 ) -> HorizontalLayout:
+    """Classify horizontal margins as symmetric, fixed, or mirrored."""
+
     directional_sides: dict[int, str] = {}
 
     for page_number, margins in page_margins.items():
@@ -294,6 +326,8 @@ def classify_horizontal_layout(
 def horizontal_roles(
     layout: HorizontalLayout, page_number: int
 ) -> dict[str, str]:
+    """Map left and right to their inner or outer role for one page."""
+
     if layout.mode == "left_inner":
         return {"left": "inner", "right": "outer"}
     if layout.mode == "mirrored":
@@ -308,6 +342,8 @@ def verify_margins(
     rule: dict[str, Any],
     verify_vertical_maximums: bool = True,
 ) -> VerificationResult:
+    """Verify minimum margins and infer maximum body-text margins."""
+
     violations: list[Violation] = []
     top_minimum = float(rule["top"]["min"])
     running_headers = detect_running_headers(document, top_minimum)
@@ -403,7 +439,10 @@ def verify_margins(
                     Violation(
                         page.number,
                         "margin",
-                        f"{side.capitalize()} {role} margin is {actual:.2f} cm; minimum is {minimum:.2f} cm",
+                        (
+                            f"{side.capitalize()} {role} margin is "
+                            f"{actual:.2f} cm; minimum is {minimum:.2f} cm"
+                        ),
                     )
                 )
 
@@ -416,7 +455,10 @@ def verify_margins(
                     Violation(
                         page.number,
                         "margin",
-                        f"{side.capitalize()} margin is {actual:.2f} cm; minimum is {minimum:.2f} cm",
+                        (
+                            f"{side.capitalize()} margin is {actual:.2f} cm; "
+                            f"minimum is {minimum:.2f} cm"
+                        ),
                     )
                 )
 
@@ -434,7 +476,10 @@ def verify_margins(
                     Violation(
                         page.number,
                         "margin",
-                        f"Body {side} {role} margin is {actual:.2f} cm; maximum is {maximum:.2f} cm",
+                        (
+                            f"Body {side} {role} margin is {actual:.2f} cm; "
+                            f"maximum is {maximum:.2f} cm"
+                        ),
                     )
                 )
 
