@@ -6,6 +6,7 @@
 
 # Generated data files
 *.csv
+verification-results.yaml
 
 # LaTeX generated files
 *.aux
