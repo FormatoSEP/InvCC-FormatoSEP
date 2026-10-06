@@ -1,0 +1,84 @@
+% Generator template for valid and deliberately mutated synthetic theses.
+% Markers are replaced by main.py; formatting remains explicit for future work.
+\documentclass[12pt,@@PAPER_SIZE@@]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-lcroman]{babel}
+\usepackage{mathpazo}
+\usepackage{setspace}
+\usepackage[
+  left=@@MARGIN_INNER_CM@@cm,
+  right=@@MARGIN_OUTER_CM@@cm,
+  top=@@MARGIN_TOP_CM@@cm,
+  bottom=@@MARGIN_BOTTOM_CM@@cm
+]{geometry}
+
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{eso-pic}
+\usepackage[
+  breaklinks=true,
+  linktoc=page,
+  pdfborder={0 0 0},
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+]{hyperref}
+
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+
+\newenvironment{syntheticparagraph}
+  {\par@@LINE_SPACING@@}
+  {\par}
+
+\titleformat{\chapter}[display]
+  {\normalfont\LARGE\bfseries\centering}
+  {\chaptertitlename\ \thechapter}
+  {20pt}
+  {\Huge}
+\titlespacing*{\chapter}{0pt}{50pt}{40pt}
+
+% Page numbers are anchored to physical page edges, independently of the body
+% margins. This keeps margin and page-number mutations isolated.
+\newif\ifsyntheticmaincontent
+\newif\ifsyntheticshowtitlepage
+\newif\ifsynthetictitlepage
+\syntheticmaincontentfalse
+\synthetictitlepagefalse
+@@TITLE_PAGE_VISIBILITY@@
+
+\newcommand{\SyntheticPreliminaryPageNumber}{%
+@@PRELIMINARY_PAGE_NUMBER_PLACEMENT@@
+}
+
+\newcommand{\SyntheticMainPageNumber}{%
+@@MAIN_PAGE_NUMBER_PLACEMENT@@
+}
+
+\AddToShipoutPictureFG{%
+  \ifsyntheticmaincontent
+    \SyntheticMainPageNumber
+  \else
+    \ifsynthetictitlepage
+      \ifsyntheticshowtitlepage
+        \SyntheticPreliminaryPageNumber
+      \fi
+    \else
+      \SyntheticPreliminaryPageNumber
+    \fi
+  \fi
+}
+
+\makeatletter
+\let\ps@plain\ps@empty
+\makeatother
+\pagestyle{empty}
+
+\begin{document}
+
+@@DOCUMENT@@
+
+\end{document}

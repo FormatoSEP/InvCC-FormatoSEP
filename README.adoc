@@ -1,6 +1,6 @@
 = InvCC-FormatoSEP
 
-Research repository comparing deterministic and AI-based methods for verifying the structure and typographic formatting of University of Costa Rica final graduation projects.
+Research repository comparing rule-based and learning-based methods for verifying the structure and typographic formatting of University of Costa Rica final graduation projects.
 
 == Resources
 

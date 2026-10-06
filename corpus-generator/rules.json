@@ -1,0 +1,45 @@
+{
+  "page_size": "letterpaper",
+  "margin": {
+    "unit": "cm",
+    "inner": 3.5,
+    "top": {
+      "min": 2.5,
+      "max": 3.0
+    },
+    "outer": {
+      "min": 2.5,
+      "max": 3.0
+    },
+    "bottom": {
+      "min": 2.5,
+      "max": 3.0
+    }
+  },
+  "line_spacing": {
+    "allowed_factors": [
+      1.5,
+      2.0
+    ]
+  },
+  "page_numbering": {
+    "unit": "cm",
+    "title_page": {
+      "physical_page": 1,
+      "visible_number": false,
+      "counts_as": 1
+    },
+    "preliminary_pages": {
+      "style": "lower_roman",
+      "position": "bottom_center",
+      "minimum_bottom_distance": 2.0
+    },
+    "main_content": {
+      "style": "arabic",
+      "first_number": 1,
+      "position": "top_right",
+      "minimum_top_distance": 2.0,
+      "minimum_right_distance": 2.0
+    }
+  }
+}
