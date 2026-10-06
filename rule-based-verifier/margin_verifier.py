@@ -394,8 +394,10 @@ def verify_margins(
         )
 
     if verify_vertical_maximums and len(body_vertical_margins) >= 3:
-        maximum_tolerance = float(rule["vertical_maximum_tolerance"])
         for side in ("top", "bottom"):
+            maximum_tolerance = float(
+                rule["vertical_maximum_tolerance"][side]
+            )
             observed = min(
                 margins[side]
                 for margins in body_vertical_margins.values()

@@ -4,7 +4,9 @@ margin:
   inner: 3.5
   # Text extraction does not reveal the configured page margin directly. This
   # allowance avoids treating headings and the last partial line as the margin.
-  vertical_maximum_tolerance: 0.55
+  vertical_maximum_tolerance:
+    top: 0.55
+    bottom: 0.25
   horizontal_layout:
     symmetry_tolerance: 0.25
     allowed_modes:
@@ -21,14 +23,14 @@ margin:
     min: 2.5
     max: 3.0
 
-# "El tamaño de la hoja será de 21 x 28 cm."
+# "El tamaño de la hoja será de 21 x 28 cm", interpreted as US Letter.
 page_size:
   unit: cm
-  width: 21.0
-  height: 28.0
-  tolerance: # Standard sizes: US Letter 21.59 × 27.94 cm, A4 21.0 × 29.7 cm. The tolerance allows both sizes.
-    width: 0.6
-    height: 1.7
+  width: 21.59
+  height: 27.94
+  tolerance:
+    width: 0.1
+    height: 0.1
 
 # "El texto de la tesis debe ir espaciado de manera conveniente, usando lo que,
 # en términos mecanográficos, se conoce como espacio y medio o doble espacio."
