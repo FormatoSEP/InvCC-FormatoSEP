@@ -1,4 +1,5 @@
 {
+  "page_size": "letterpaper",
   "margin": {
     "unit": "cm",
     "inner": 3.5,

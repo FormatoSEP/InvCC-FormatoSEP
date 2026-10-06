@@ -43,8 +43,9 @@ PDFs and `ground_truth.csv`; temporary LaTeX sources, figures, logs, and build
 products are discarded.
 
 The CSV contains the document ID, one binary column per top-level rule, and
-the exact low-level error ID. Binary values use `0` for a satisfied rule and
-`1` for a violated rule. The valid thesis has an empty error ID.
+the textual and numeric low-level error IDs. Binary values use `0` for a
+satisfied rule and `1` for a violated rule. The valid thesis has empty error
+IDs.
 
 == Valid thesis structure
 

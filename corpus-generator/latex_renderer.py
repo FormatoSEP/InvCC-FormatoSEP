@@ -560,10 +560,12 @@ def render_main_page_number_placement(numbering: dict) -> str:
 
 def render_thesis(template: str, spec: dict) -> str:
     """Fill all template markers from a complete thesis specification."""
+    page = spec["layout"]["page"]
     margins = spec["layout"]["margins"]
     line_spacing = spec["layout"]["line_spacing"]
     numbering = spec["layout"]["numbering"]
     replacements = {
+        "@@PAPER_SIZE@@": page["size"],
         "@@MARGIN_INNER_CM@@": cm(margins["inner_cm"]),
         "@@MARGIN_OUTER_CM@@": cm(margins["outer_cm"]),
         "@@MARGIN_TOP_CM@@": cm(margins["top_cm"]),
