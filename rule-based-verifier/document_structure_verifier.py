@@ -111,6 +111,17 @@ def verify_ordered_sections(
             start_page,
             end_page,
         )
+        if not pages and section.get("match_by_required_text", False):
+            required_patterns = compile_patterns(section["required_text"])
+            pages = [
+                page.number
+                for page in document.pages
+                if start_page <= page.number <= end_page
+                and all(
+                    pattern.search(page_text(page))
+                    for pattern in required_patterns
+                )
+            ]
 
         if not pages:
             if is_required:
@@ -132,7 +143,7 @@ def verify_ordered_sections(
                 )
             )
 
-        if len(pages) > 1:
+        if len(pages) > 1 and not section.get("allow_multiple", False):
             violations.append(
                 Violation(
                     None,
@@ -150,7 +161,7 @@ def verify_ordered_sections(
                     f"Section {section_id!r} is out of order",
                 )
             )
-        previous_page = max(previous_page, page_number)
+        previous_page = max(previous_page, pages[-1])
 
         required_text = section.get("required_text", [])
         if required_text:

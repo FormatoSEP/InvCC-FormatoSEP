@@ -76,9 +76,9 @@ def extract_document(pdf_path: str | Path) -> Document:
         page_labels = [
             PageLabel(
                 start_page=item["startpage"] + 1,
-                style=item["style"],
-                first_page_number=item["firstpagenum"],
-                prefix=item["prefix"],
+                style=item.get("style", ""),
+                first_page_number=item.get("firstpagenum", 1),
+                prefix=item.get("prefix", ""),
             )
             for item in pdf.get_page_labels()
         ]

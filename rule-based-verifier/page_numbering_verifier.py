@@ -104,9 +104,16 @@ def select_candidate(
     style: str,
     violations: list[Violation],
 ) -> TextLine | None:
-    """Select the expected page-number line and record value problems."""
+    """Prefer numbers in the expected region, then check style and value."""
 
     edge_candidates = find_number_candidates(page)
+    positioned_candidates = [
+        line
+        for line in edge_candidates
+        if is_in_number_region(line, page, style)
+    ]
+    if positioned_candidates:
+        edge_candidates = positioned_candidates
     candidates = [
         line
         for line in edge_candidates
@@ -174,6 +181,25 @@ def select_candidate(
         )
 
     return candidate
+
+
+def is_in_number_region(line: TextLine, page: Page, style: str) -> bool:
+    """Identify the expected number region without depending on its text."""
+
+    x0, y0, x1, y1 = line.bounding_box
+    center_x = (x0 + x1) / 2
+    if style == "lower_roman":
+        return (
+            y1 >= page.height * (1 - PAGE_EDGE_REGION_RATIO)
+            and points_to_cm(abs(center_x - page.width / 2))
+            <= CENTER_TOLERANCE_CM
+        )
+    if style == "arabic":
+        return (
+            center_x >= page.width * (1 - PAGE_EDGE_REGION_RATIO)
+            and (y0 + y1) / 2 <= page.height * PAGE_EDGE_REGION_RATIO
+        )
+    raise ValueError(f"Unsupported page-number style: {style}")
 
 
 def verify_preliminary_position(

@@ -68,6 +68,7 @@ document_structure:
         - '^(?:dedicatoria|agradecimientos|dedicatoria y agradecimientos)$'
     - id: approval_page
       required: true
+      match_by_required_text: true
       patterns:
         - '^hoja de aprobación$'
       required_text:
@@ -105,7 +106,7 @@ document_structure:
     - id: list_of_abbreviations
       required: true
       patterns:
-        - '^(?:índice|lista) de abreviaturas$'
+        - '^(?:índice|lista) de (?:abreviaturas|acrónimos)$'
   body:
     introduction_patterns:
       - '^introducción(?:\s+.*)?$'
@@ -120,6 +121,7 @@ document_structure:
         - '^(?:bibliografía|referencias(?: bibliográficas)?)$'
     - id: appendices
       required: false
+      allow_multiple: true
       patterns:
         - '^(?:apéndice(?:s)?|anexo(?:s)?|material complementario)(?:\s+.*)?$'
 
