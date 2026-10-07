@@ -21,11 +21,6 @@ def verify_document(
 
     violations: list[Violation] = []
 
-    page_size_rule = rules.get("page_size")
-    if page_size_rule is not None:
-        result = verify_page_size(document, page_size_rule)
-        violations.extend(result.violations)
-
     structure_rule = rules.get("document_structure")
     boundary = None
     structure_violations: list[Violation] = []
@@ -44,6 +39,40 @@ def verify_document(
             structure_violations.extend(result.violations)
         violations.extend(structure_violations)
 
+    format_document = document
+    if structure_rule is not None:
+        appendices_rule = next(
+            (
+                section
+                for section in structure_rule["final_sections"]
+                if section["id"] == "appendices"
+            ),
+            None,
+        )
+        if appendices_rule is not None:
+            appendices_pages = find_section_pages(
+                document,
+                appendices_rule["patterns"],
+                1,
+                len(document.pages),
+            )
+            if appendices_pages:
+                # Check structure on the full PDF, but stop format checks
+                # at the first appendix, including its opening page.
+                format_document = Document(
+                    pages=[
+                        page for page in document.pages
+                        if page.number < appendices_pages[0]
+                    ],
+                    outline=document.outline,
+                    page_labels=document.page_labels,
+                )
+
+    page_size_rule = rules.get("page_size")
+    if page_size_rule is not None:
+        result = verify_page_size(format_document, page_size_rule)
+        violations.extend(result.violations)
+
     margin_rule = rules.get("margin")
     if margin_rule is not None:
         body_structure_problems = (
@@ -61,7 +90,7 @@ def verify_document(
             )
         )
         result = verify_margins(
-            document,
+            format_document,
             margin_rule,
             verify_vertical_maximums=body_structure_is_usable,
         )
@@ -86,7 +115,7 @@ def verify_document(
             )
         ):
             result = verify_page_numbering(
-                document,
+                format_document,
                 page_numbering_rule,
                 boundary.page_number,
             )
@@ -158,7 +187,7 @@ def verify_document(
                 min(misplaced_presentation_pages) - 1,
             )
         result = verify_line_spacing(
-            document,
+            format_document,
             line_spacing_rule,
             line_spacing_start_page,
             body_end_page,

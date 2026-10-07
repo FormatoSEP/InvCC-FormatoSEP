@@ -470,6 +470,10 @@ def verify_margins(
             role = roles[side]
             maximum = expected_inner if role == "inner" else maximum_outer
             actual = round(page_body_margins[side], 2)
+            # A caption or other text reaching the permitted edge provides
+            # evidence that a narrower body group is indented, not the frame.
+            if minimum_margins[side] <= maximum + MARGIN_TOLERANCE_CM:
+                continue
             if actual > maximum + MARGIN_TOLERANCE_CM:
                 violations.append(
                     Violation(
