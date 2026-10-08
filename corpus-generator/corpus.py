@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import shutil
 import sys
 import tempfile
+
+import yaml
 
 from assets import write_synthetic_png
 from compiler import compile_thesis
@@ -18,7 +19,7 @@ from specification import generate_spec
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = PROJECT_ROOT / "synthetic_template" / "thesis_template.tex"
-DEFAULT_RULES = PROJECT_ROOT / "rules.json"
+DEFAULT_RULES = PROJECT_ROOT.parent / "rules.yaml"
 DEFAULT_OUTPUT = PROJECT_ROOT / "output" / "corpus"
 
 
@@ -48,9 +49,11 @@ def generate_corpus(
     """Generate all single-error cases for the requested number of waves."""
     cases = GENERATION_CASES * repeat
     total = len(cases)
-    prepare_output_directory(output_dir)
     template = template_path.read_text(encoding="utf-8")
-    rules = json.loads(rules_path.read_text(encoding="utf-8"))
+    rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
+    if not isinstance(rules, dict):
+        raise ValueError("The YAML file must contain a mapping of rules")
+    prepare_output_directory(output_dir)
     ground_truth_path = output_dir / "ground_truth.csv"
     ground_truth_rows: list[dict] = []
     failures: list[str] = []

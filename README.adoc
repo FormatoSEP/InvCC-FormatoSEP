@@ -23,3 +23,17 @@ AND +
 *COMPUTATIONAL APPROACH* +
 AND +
 *EXPERIMENTAL EVIDENCE*
+
+
+== Shared rules
+
+link:rules.yaml[rules.yaml] is the canonical configuration for document requirements
+and the existing rule-based detection parameters. The corpus generator reads it
+by default; the verifier accepts its path (`../rules.yaml` when run from the
+verifier directory). The future learning-based verifier should read the same
+requirement values rather than maintain a separate copy.
+
+The YAML comments identify detection parameters separately from requirements.
+The generator reads the layout fields it supports; its thesis structure templates
+and error mutations remain implemented in Python and LaTeX. Moving the configuration
+does not add support for new requirements or connect the error catalog to reports.

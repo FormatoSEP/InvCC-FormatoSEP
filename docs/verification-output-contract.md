@@ -6,8 +6,8 @@ This contract defines the YAML output of the rule-based and
 learning-based verifiers. The current version is `"1.0"` (a string).
 
 The contract describes output data, not the detection method or a closed catalog
-of rules or errors. Existing identifiers are preserved; this change does not
-integrate the report with `corpus-generator/errors.yaml` or modify rule files.
+of rules or errors. Existing identifiers are preserved; the report is not
+integrated with `corpus-generator/errors.yaml`.
 Messages and descriptions must be written in English. Quoted source text and
 required Spanish wording or patterns are preserved in their original language.
 
@@ -137,8 +137,8 @@ heuristics or introduce OCR or confidence probabilities.
 The rule-based verifier preserves its command-line interface. From its directory:
 
 ```sh
-python main.py rules.yaml thesis.pdf report.out.yaml
-python main.py rules.yaml path/to/theses report.out.yaml
+python main.py ../rules.yaml thesis.pdf report.out.yaml
+python main.py ../rules.yaml path/to/theses report.out.yaml
 ```
 
 Without an output path, a single PDF prints a human-readable console summary.

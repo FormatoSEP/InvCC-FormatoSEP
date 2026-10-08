@@ -141,7 +141,12 @@ def make_valid_layout(rules: dict, *, seed: int) -> dict:
     line_spacing_rng = random.Random(f"{seed}:line-spacing")
 
     return {
-        "page": {"size": rules["page_size"]},
+        "page": {
+            "size": (
+                f"paperwidth={rules['page_size']['width']}{rules['page_size']['unit']},"
+                f"paperheight={rules['page_size']['height']}{rules['page_size']['unit']}"
+            )
+        },
         "margins": {
             "inner_cm": float(margin["inner"]),
             "top_cm": midpoint(margin["top"]),

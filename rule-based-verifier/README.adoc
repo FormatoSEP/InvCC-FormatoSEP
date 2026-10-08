@@ -1,7 +1,7 @@
 = Rule-based Verifier
 
 Deterministic verifier for formatting and structural requirements in thesis
-PDFs. It extracts information with PyMuPDF, applies the rules in `rules.yaml`,
+PDFs. It extracts information with PyMuPDF, applies the rules in the root `../rules.yaml`,
 and reports any violations it finds.
 
 == Installation
@@ -17,7 +17,7 @@ pip install -r requirements.txt
 
 [source,bash]
 ----
-python main.py rules.yaml thesis.pdf
+python main.py ../rules.yaml thesis.pdf
 ----
 
 If the document satisfies every rule, the program prints
@@ -29,7 +29,7 @@ Inconclusive documents print `Verification: UNCERTAIN`.
 
 [source,bash]
 ----
-python main.py rules.yaml ../corpus-generator/output/corpus
+python main.py ../rules.yaml ../corpus-generator/output/corpus
 ----
 
 The program processes every PDF located directly in the folder in alphabetical
@@ -38,7 +38,7 @@ be provided as a third argument:
 
 [source,bash]
 ----
-python main.py rules.yaml path/to/theses results.out.yaml
+python main.py ../rules.yaml path/to/theses results.out.yaml
 ----
 
 Paths may be relative or absolute. Report filenames are normalized to end in
@@ -55,5 +55,6 @@ The default report is excluded from Git.
 
 `PDF -> PyMuPDF -> Document/Page/TextBlock -> verifiers -> console or YAML`
 
-Rules are configured in `rules.yaml`. Every run with the same PDFs and rules
+Rules are configured in link:../rules.yaml[../rules.yaml], shared with the corpus
+generator. Detection parameters retain their existing values. Every run with the same PDFs and rules
 produces the same decisions.

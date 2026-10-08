@@ -6,7 +6,7 @@ thesis for every implemented low-level error.
 == Requirements
 
 The generator requires Python 3 and a LaTeX installation that provides
-`latexmk` and `pdflatex`. It has no third-party Python dependencies.
+`latexmk` and `pdflatex`. Install its PyYAML dependency with `pip install -r requirements.txt`.
 
 Create and activate the local environment:
 
@@ -14,6 +14,7 @@ Create and activate the local environment:
 ----
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt
 ----
 
 == Usage
@@ -64,4 +65,7 @@ The foreign-language abstract is optional. A list of abbreviations is allowed
 even when no abbreviation appears in the body.
 
 `errors.yaml` is the human-readable catalog of implemented errors. The valid
-layout and mutation thresholds come from `rules.json`.
+layout requirements come from link:../rules.yaml[../rules.yaml], shared with the
+verifier. Mutation implementations remain in `mutations.py`; the error catalog
+stays local to this project. The generator applies the configured page dimensions
+directly through LaTeX geometry and ignores verifier detection parameters.

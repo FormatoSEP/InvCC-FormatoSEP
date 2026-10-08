@@ -1,3 +1,14 @@
+# Canonical rule configuration for corpus generation and both verifiers.
+# Requirement values are shared. The following fields configure rule-based
+# detection and are not additional document requirements:
+# - margin.vertical_maximum_tolerance and margin.horizontal_layout
+# - page_size.tolerance
+# - line_spacing fields other than allowed_factors
+# - document_structure matching patterns, required_text, evidence, and markers
+# - title_page.allow_preceding_blank_page in structure and numbering
+# Consumers read only the fields they implement; the learning-based verifier
+# is not implemented yet. Spanish requirement text and patterns are intentional.
+
 # "El margen interno de la página será de 3.5 cm y los demás márgenes deberán ser de 2.5 a 3 cm."
 margin:
   unit: cm
