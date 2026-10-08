@@ -1,4 +1,5 @@
-# Leaf values are stable numeric error IDs.
+# Shared catalog of noncompliance codes. Leaf values are stable numeric IDs.
+
 page_size:
   not_letter: 1
 

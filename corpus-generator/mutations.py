@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 
 import document_structure as structure
+from error_catalog import load_error_ids
 
 
 LAYOUT_MUTATIONS = {
@@ -88,41 +89,14 @@ STRUCTURE_REMOVALS = {
     "structure.final.bibliography.missing": ("final", structure.BIBLIOGRAPHY),
 }
 
-ERROR_NUMERIC_IDS = {
-    "page_size.not_letter": 1,
-    "margin.inner.too_small": 2,
-    "margin.inner.too_large": 3,
-    "margin.outer.too_small": 4,
-    "margin.outer.too_large": 5,
-    "margin.top.too_small": 6,
-    "margin.top.too_large": 7,
-    "margin.bottom.too_small": 8,
-    "margin.bottom.too_large": 9,
-    "line_spacing.too_small": 10,
-    "line_spacing.too_large": 11,
-    "numbering.title.visible": 12,
-    "numbering.preliminary.wrong_style": 13,
-    "numbering.preliminary.wrong_position": 14,
-    "numbering.main.wrong_position": 15,
-    "numbering.main.wrong_style": 16,
-    "structure.order.wrong": 17,
-    "structure.presentation.order.wrong": 18,
-    "structure.presentation.title_page.missing": 19,
-    "structure.presentation.dedication_acknowledgments.missing": 20,
-    "structure.presentation.approval_page.missing": 21,
-    "structure.presentation.table_of_contents.missing": 22,
-    "structure.presentation.spanish_abstract.missing": 23,
-    "structure.presentation.list_of_tables.missing": 24,
-    "structure.presentation.list_of_figures.missing": 25,
-    "structure.presentation.list_of_abbreviations.missing": 26,
-    "structure.body.order.wrong": 27,
-    "structure.body.introduction.missing": 28,
-    "structure.body.development.missing": 29,
-    "structure.body.conclusions.missing": 30,
-    "structure.final.order.wrong": 31,
-    "structure.final.bibliography.missing": 32,
-}
-LOW_LEVEL_MUTATION_IDS = tuple(ERROR_NUMERIC_IDS)
+ERROR_NUMERIC_IDS = load_error_ids()
+# Only implemented mutations become generation cases. Catalog entries alone do not.
+LOW_LEVEL_MUTATION_IDS = tuple(
+    sorted(
+        {*LAYOUT_MUTATIONS, *STRUCTURE_ORDER_TARGETS, *STRUCTURE_REMOVALS},
+        key=ERROR_NUMERIC_IDS.__getitem__,
+    )
+)
 GENERATION_CASES = (None, *LOW_LEVEL_MUTATION_IDS)
 
 

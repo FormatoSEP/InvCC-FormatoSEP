@@ -34,8 +34,8 @@ content:
 python3 main.py --repeat 2
 ----
 
-Each wave contains one valid thesis and one thesis per error listed in
-`errors.yaml`. Invalid theses contain exactly one error.
+Each wave contains one valid thesis and one thesis per implemented mutation in
+`mutations.py`. Invalid theses contain exactly one error.
 
 == Output
 
@@ -64,8 +64,10 @@ tables for a missing table list or appendices for an invalid final-part order.
 The foreign-language abstract is optional. A list of abbreviations is allowed
 even when no abbreviation appears in the body.
 
-`errors.yaml` is the human-readable catalog of implemented errors. The valid
+link:../errors.yaml[../errors.yaml] is the shared catalog of noncompliance codes
+and stable numeric IDs. The generator reads these IDs through `error_catalog.py`. The valid
 layout requirements come from link:../rules.yaml[../rules.yaml], shared with the
 verifier. Mutation implementations remain in `mutations.py`; the error catalog
-stays local to this project. The generator applies the configured page dimensions
+is maintained at the repository root. Catalog entries without an implemented
+mutation do not add generation cases. The generator applies the configured page dimensions
 directly through LaTeX geometry and ignores verifier detection parameters.

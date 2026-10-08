@@ -7,7 +7,7 @@ learning-based verifiers. The current version is `"1.0"` (a string).
 
 The contract describes output data, not the detection method or a closed catalog
 of rules or errors. Existing identifiers are preserved; the report is not
-integrated with `corpus-generator/errors.yaml`.
+integrated with the root `errors.yaml` catalog yet.
 Messages and descriptions must be written in English. Quoted source text and
 required Spanish wording or patterns are preserved in their original language.
 
