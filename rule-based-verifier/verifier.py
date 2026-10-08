@@ -4,6 +4,7 @@ from typing import Any
 
 from document_structure_verifier import (
     find_section_pages,
+    verify_body_order,
     verify_thesis_structure,
 )
 from line_spacing_verifier import verify_line_spacing
@@ -26,6 +27,7 @@ def verify_document(
     boundary = None
     structure_violations: list[Violation] = []
     if structure_rule is not None:
+        structure_violations.extend(verify_body_order(document, structure_rule))
         boundary = detect_main_content_start(document, structure_rule)
         if boundary.status != "detected":
             uncertainties.append(

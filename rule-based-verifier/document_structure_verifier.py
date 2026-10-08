@@ -214,6 +214,46 @@ def detect_conditional_content(
     return evidence
 
 
+def verify_body_order(document: Document, rule: dict[str, Any]) -> list[Violation]:
+    """Check visible section ordering independently of numbering metadata."""
+
+    introductions = find_section_pages(
+        document, rule["body"]["introduction_patterns"], 1, len(document.pages)
+    )
+    conclusions = find_section_pages(
+        document, rule["body"]["conclusions_patterns"], 1, len(document.pages)
+    )
+    if len(introductions) != 1 or len(conclusions) != 1:
+        return []
+    introduction, conclusion = introductions[0], conclusions[0]
+    presentation_pages = [
+        page for section in rule["presentation_sections"]
+        for page in find_section_pages(document, section["patterns"], 1, len(document.pages))
+    ]
+    final_pages = [
+        page for section in rule["final_sections"]
+        for page in find_section_pages(document, section["patterns"], 1, len(document.pages))
+    ]
+    lower = max(presentation_pages, default=0)
+    upper = min(final_pages, default=len(document.pages) + 1)
+    misplaced_development = [
+        entry.page_number for entry in document.outline
+        if entry.level == 1
+        and lower < entry.page_number < upper
+        and entry.page_number not in {introduction, conclusion}
+        and not introduction < entry.page_number < conclusion
+    ]
+    if conclusion < introduction or misplaced_development:
+        return [Violation(
+            conclusion if conclusion < introduction else misplaced_development[0],
+            "document_structure",
+            f"Body sections are out of order: introduction on page {introduction}, "
+            f"conclusions on page {conclusion}; development must occur between them",
+            violation_id="structure.body.order.wrong",
+        )]
+    return []
+
+
 def verify_thesis_structure(
     document: Document,
     rule: dict[str, Any],
@@ -243,12 +283,43 @@ def verify_thesis_structure(
         )
         title_page_is_valid = False
     else:
-        title_page_is_valid = verify_required_text(
-            document.pages[title_page_number - 1],
-            title_rule["required_text"],
-            "title_page",
-            violations,
+        title_page = document.pages[title_page_number - 1]
+        text = page_text(title_page)
+        has_title_text = any(
+            re.search(pattern, text, re.IGNORECASE)
+            for pattern in title_rule["required_text"]
         )
+        other_patterns = [
+            pattern
+            for section in rule["presentation_sections"] + rule["final_sections"]
+            for pattern in section["patterns"]
+        ] + rule["body"]["introduction_patterns"] + rule["body"]["conclusions_patterns"]
+        has_other_heading = any(
+            pattern.fullmatch(line.text.strip())
+            for pattern in compile_patterns(other_patterns)
+            for block in title_page.text_blocks
+            for line in block.lines
+            if line.bounding_box[1] <= title_page.height * 0.5
+        )
+        has_title_elsewhere = any(
+            all(
+                re.search(pattern, page_text(page), re.IGNORECASE)
+                for pattern in title_rule["required_text"]
+            )
+            for page in document.pages
+            if page.number != title_page_number
+        )
+        if not has_title_text and has_other_heading and not has_title_elsewhere:
+            violations.append(Violation(
+                title_page_number, "document_structure",
+                "Title page is missing: another thesis section occupies its expected page",
+                violation_id="structure.presentation.title_page.missing",
+            ))
+            title_page_is_valid = False
+        else:
+            title_page_is_valid = verify_required_text(
+                title_page, title_rule["required_text"], "title_page", violations
+            )
 
     presentation_start = title_page_number + int(title_page_is_valid)
     presentation_end = main_content_start_page - 1
@@ -334,7 +405,7 @@ def verify_thesis_structure(
             and introduction_page < entry.page_number < conclusions_page
         }
         minimum = int(rule["body"]["minimum_development_sections"])
-        if len(development_sections) < minimum:
+        if len(development_sections) < minimum and not verify_body_order(document, rule):
             violations.append(
                 Violation(
                     None,
