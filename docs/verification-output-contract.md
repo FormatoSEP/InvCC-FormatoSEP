@@ -2,8 +2,8 @@
 
 ## Scope and version
 
-This contract defines the YAML output of the rule-based and
-learning-based verifiers. The current version is `"1.1"` (a string).
+This contract defines YAML verification reports. The current version is
+`"1.1"` (a string).
 
 The contract describes output data, not the detection method or a closed catalog
 of rules or errors. Existing rule identifiers are preserved. Recognized
@@ -52,7 +52,7 @@ documents:
         message: The start of the document body could not be confirmed.
         evidence:
           - page: null
-            description: Bookmarks and page labels do not identify the start.
+            description: Available evidence is insufficient to identify the body start.
 ```
 
 All fields shown in the example are required. Empty lists are written as `[]`;
@@ -112,75 +112,46 @@ Each evidence entry contains:
 
 `rule` does not identify an error type or require membership in a catalog.
 A finding is not rejected because its identifier is absent from `errors.yaml`.
-The rule-based verifier preserves `page_size`, `margin`, `line_spacing`,
-`document_structure`, and `page_numbering`. It uses `pdf_processing` for processing
-uncertainties.
+Findings may be grouped by (`rule`, `violation_id`), retaining every observation
+as an evidence entry. Different noncompliance codes must remain separate.
+Multiple findings for the same rule and code are allowed. Messages are not stable
+identifiers and must not be used as keys for comparing results.
 
-Within each list, the rule-based verifier groups findings by the pair
-(`rule`, `violation_id`) and preserves
-all observations as evidence entries in detection order. For a single observation,
-the summary matches its description; for multiple observations, the summary states
-the number of findings for that rule. The contract allows multiple findings for
-the same rule if another verifier needs to distinguish them. Messages are not
-stable identifiers and must not be used as keys for comparing results.
+## Noncompliance IDs
 
-The textual ID matches the corpus CSV's `violation_ids` values, and the numeric
-ID matches `violation_numeric_ids`. For example, `margin.inner.too_small` has
-numeric ID `2`. Numeric IDs are read from the catalog, not hardcoded in the
-verifier. Different noncompliance codes for the same rule are separate findings.
+The available textual codes and their numeric IDs are defined in
+[errors.yaml](../errors.yaml) at the repository root. A textual code is the dotted
+path to a leaf; the leaf value is its numeric ID. For example:
+
+```yaml
+margin:
+  inner:
+    too_small: 2
+```
+
+This defines `violation_id: margin.inner.too_small` and
+`violation_numeric_id: 2`. Resolve numeric IDs from the catalog rather than
+maintaining a separate mapping. Catalog availability does not imply that every
+report producer evaluates every category.
 
 If a finding has no specific code, both ID fields are `null`; it remains in the
 report with its message and evidence. If a tool supplies an uncataloged textual
 code, that code is preserved and its numeric ID is `null`. No ID is invented or
 inferred from message wording. These fields do not determine the decision:
 an uncataloged violation can still produce `FAIL`. General uncertainties use
-null IDs; a future verifier may associate an uncertainty with a specific code
+null IDs; an uncertainty may be associated with a specific code
 without claiming that the violation was confirmed.
 
-The rule-based verifier assigns codes to matching page-size, margin, numbering,
-and structure checks. Missing required text is not labeled as a missing section.
-Mixed or intermediate line-spacing failures without a matching catalog category
-keep null IDs. This change does not add detection logic for catalog categories
-that the verifier does not already check.
+## Report files
 
-## Rule-based uncertainties
+Generated YAML reports use the `.out.yaml` suffix and are ignored by Git.
+Command-line interfaces, default filenames, detection methods, and processing
+behavior are outside the scope of this contract.
 
-This version reports the following cases as uncertainties:
-
-- The start of the body cannot be determined from bookmarks and page labels.
-- Page numbering cannot be checked because the body start, a valid title page, or the necessary structure configuration is unavailable.
-- Line spacing cannot be measured because sufficient text, the body start, or the necessary structure configuration is unavailable.
-- The horizontal margin layout cannot be determined, or vertical maximum margins cannot be checked, because structure or sufficient text is unavailable.
-- An exception occurs during PDF extraction or verification. The finding uses `pdf_processing` and `page: null`.
-
-Failure to complete a check does not establish a formatting violation.
-Existing measurements, patterns, and detection thresholds are preserved.
-Other checks retain their current criteria; this change does not redesign
-heuristics or introduce OCR or confidence probabilities.
-
-## Usage and compatibility
-
-The rule-based verifier preserves its command-line interface. From its directory:
-
-```sh
-python main.py ../rules.yaml thesis.pdf report.out.yaml
-python main.py ../rules.yaml path/to/theses report.out.yaml
-```
-
-Without an output path, a single PDF prints a human-readable console summary.
-A folder generates `verification-results.out.yaml` by default and processes its PDFs
-in alphabetical order. Console output is not the contract's YAML representation.
-
-All generated YAML reports use the `.out.yaml` suffix and are ignored by Git.
-An explicit output path ending in `.yaml` or `.yml` is changed to `.out.yaml`
-(e.g. `report.yaml` becomes `report.out.yaml`). Other filenames receive the
-`.out.yaml` suffix; names already ending in `.out.yaml` are preserved.
-The console displays the actual report path.
+## Compatibility
 
 Consumers of the previous format must read `decision` instead of `passed` and
 obtain page numbers from `evidence` instead of a finding-level `page` field.
-The future learning-based verifier must emit these same fields and follow the
-same decision and counting rules.
 
 Version 1.1 adds the required `violation_id` and `violation_numeric_id` fields to
 every finding, including uncertainties, and separates grouping by noncompliance
