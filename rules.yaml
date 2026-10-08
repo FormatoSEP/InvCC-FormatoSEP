@@ -1,13 +1,4 @@
-# Canonical rule configuration for corpus generation and both verifiers.
-# Requirement values are shared. The following fields configure rule-based
-# detection and are not additional document requirements:
-# - margin.vertical_maximum_tolerance and margin.horizontal_layout
-# - page_size.tolerance
-# - line_spacing fields other than allowed_factors
-# - document_structure matching patterns, required_text, evidence, and markers
-# - title_page.allow_preceding_blank_page in structure and numbering
-# Consumers read only the fields they implement; the learning-based verifier
-# is not implemented yet. Spanish requirement text and patterns are intentional.
+# Based on https://www.cu.ucr.ac.cr/normativa/tesis_del_sep.pdf
 
 # "El margen interno de la página será de 3.5 cm y los demás márgenes deberán ser de 2.5 a 3 cm."
 margin:
@@ -59,6 +50,8 @@ line_spacing:
   minimum_line_width_ratio: 0.35
   minimum_horizontal_overlap_ratio: 0.50
 
+# "Normalmente, la tesis debe constar de tres partes: Presentación, Cuerpo 
+# del Trabajo y Parte Final." For more info, check Article 16.
 document_structure:
   main_content_markers:
     - '^introducción(?:\s+.*)?$'
