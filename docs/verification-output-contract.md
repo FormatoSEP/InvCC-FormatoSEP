@@ -1,20 +1,9 @@
 # Verifier Output Contract
 
-## Scope and version
-
-This contract defines YAML verification reports. The current version is
-`"1.1"` (a string).
-
-The contract describes output data, not the detection method or a closed catalog
-of rules or errors. Existing rule identifiers are preserved. Recognized
-noncompliance codes and numeric IDs come from the root `errors.yaml` catalog.
-Messages and descriptions must be written in English. Quoted source text and
-required Spanish wording or patterns are preserved in their original language.
-
 ## Structure
 
 ```yaml
-schema_version: "1.1"
+schema_version: "1.0"
 
 summary:
   total: 3
@@ -141,19 +130,3 @@ inferred from message wording. These fields do not determine the decision:
 an uncataloged violation can still produce `FAIL`. General uncertainties use
 null IDs; an uncertainty may be associated with a specific code
 without claiming that the violation was confirmed.
-
-## Report files
-
-Generated YAML reports use the `.out.yaml` suffix and are ignored by Git.
-Command-line interfaces, default filenames, detection methods, and processing
-behavior are outside the scope of this contract.
-
-## Compatibility
-
-Consumers of the previous format must read `decision` instead of `passed` and
-obtain page numbers from `evidence` instead of a finding-level `page` field.
-
-Version 1.1 adds the required `violation_id` and `violation_numeric_id` fields to
-every finding, including uncertainties, and separates grouping by noncompliance
-code. Consumers of version 1.0 must accept the new fields and must not assume
-that all findings for one rule are combined into a single entry.
