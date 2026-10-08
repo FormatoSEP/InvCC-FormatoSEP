@@ -13,7 +13,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
 from line_spacing_verifier import verify_line_spacing
-from main import findings_to_report, verify_pdf
+from main import findings_to_report, verify_pdf, write_yaml_report
 from models import Document, VerificationResult, Violation
 from rules_reader import load_rules
 
@@ -67,6 +67,21 @@ class OutputContractTests(unittest.TestCase):
                 else:
                     self.assertEqual(result["violations"], [])
 
+    def test_report_filenames_use_output_suffix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for requested, expected in [
+                ("report.yaml", "report.out.yaml"),
+                ("report.yml", "report.out.yaml"),
+                ("report", "report.out.yaml"),
+                ("report.out.yaml", "report.out.yaml"),
+            ]:
+                output = write_yaml_report([], root / requested)
+                self.assertEqual(output, root / expected)
+                self.assertTrue(output.is_file())
+                if requested != expected:
+                    self.assertFalse((root / requested).exists())
+
     def test_batch_cli_reports_all_three_decisions(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -85,7 +100,7 @@ class OutputContractTests(unittest.TestCase):
             rules_path.write_text(yaml.safe_dump({
                 "page_size": load_rules(PROJECT / "rules.yaml")["page_size"]
             }))
-            output = root / "report.yaml"
+            output = root / "report.out.yaml"
             completed = subprocess.run(
                 [sys.executable, str(PROJECT / "main.py"), str(rules_path), str(inputs), str(output)],
                 check=True, capture_output=True, text=True,

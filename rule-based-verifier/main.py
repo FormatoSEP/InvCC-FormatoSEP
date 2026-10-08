@@ -89,8 +89,14 @@ def summarize_results(pdf_results: list[dict[str, Any]]) -> dict[str, int]:
 
 def write_yaml_report(
     pdf_results: list[dict[str, Any]], output_path: Path
-) -> None:
-    """Write a versioned YAML report for either verifier's result contract."""
+) -> Path:
+    """Write a versioned report with an .out.yaml suffix and return its path."""
+
+    if not output_path.name.endswith(".out.yaml"):
+        if output_path.suffix.lower() in {".yaml", ".yml"}:
+            output_path = output_path.with_suffix(".out.yaml")
+        else:
+            output_path = output_path.with_name(output_path.name + ".out.yaml")
 
     report = {
         "schema_version": "1.0",
@@ -105,6 +111,8 @@ def write_yaml_report(
             sort_keys=False,
         )
 
+    return output_path
+
 
 def main() -> None:
     """Parse command-line paths and run single or batch verification."""
@@ -112,7 +120,7 @@ def main() -> None:
     if len(sys.argv) not in (3, 4):
         print(
             "Usage: python main.py <rules.yaml> "
-            "<pdf-file-or-folder> [output.yaml]"
+            "<pdf-file-or-folder> [output.out.yaml]"
         )
         raise SystemExit(1)
 
@@ -127,7 +135,7 @@ def main() -> None:
         pdf_result = verify_pdf(input_path, rules)
         if len(sys.argv) == 4:
             output_path = Path(sys.argv[3])
-            write_yaml_report([pdf_result], output_path)
+            output_path = write_yaml_report([pdf_result], output_path)
             print(f"Report written to {output_path}")
         else:
             print_pdf_result(pdf_result)
@@ -153,9 +161,9 @@ def main() -> None:
     output_path = (
         Path(sys.argv[3])
         if len(sys.argv) == 4
-        else Path("verification-results.yaml")
+        else Path("verification-results.out.yaml")
     )
-    write_yaml_report(pdf_results, output_path)
+    output_path = write_yaml_report(pdf_results, output_path)
 
     summary = summarize_results(pdf_results)
     print(

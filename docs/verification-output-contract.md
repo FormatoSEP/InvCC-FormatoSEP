@@ -8,7 +8,8 @@ learning-based verifiers. The current version is `"1.0"` (a string).
 The contract describes output data, not the detection method or a closed catalog
 of rules or errors. Existing identifiers are preserved; this change does not
 integrate the report with `corpus-generator/errors.yaml` or modify rule files.
-Messages and descriptions may use any language.
+Messages and descriptions must be written in English. Quoted source text and
+required Spanish wording or patterns are preserved in their original language.
 
 ## Structure
 
@@ -136,13 +137,19 @@ heuristics or introduce OCR or confidence probabilities.
 The rule-based verifier preserves its command-line interface. From its directory:
 
 ```sh
-python main.py rules.yaml thesis.pdf report.yaml
-python main.py rules.yaml path/to/theses report.yaml
+python main.py rules.yaml thesis.pdf report.out.yaml
+python main.py rules.yaml path/to/theses report.out.yaml
 ```
 
 Without an output path, a single PDF prints a human-readable console summary.
-A folder generates `verification-results.yaml` by default and processes its PDFs
+A folder generates `verification-results.out.yaml` by default and processes its PDFs
 in alphabetical order. Console output is not the contract's YAML representation.
+
+All generated YAML reports use the `.out.yaml` suffix and are ignored by Git.
+An explicit output path ending in `.yaml` or `.yml` is changed to `.out.yaml`
+(e.g. `report.yaml` becomes `report.out.yaml`). Other filenames receive the
+`.out.yaml` suffix; names already ending in `.out.yaml` are preserved.
+The console displays the actual report path.
 
 Consumers of the previous format must read `decision` instead of `passed` and
 obtain page numbers from `evidence` instead of a finding-level `page` field.

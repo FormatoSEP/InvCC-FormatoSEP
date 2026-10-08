@@ -33,15 +33,16 @@ python main.py rules.yaml ../corpus-generator/output/corpus
 ----
 
 The program processes every PDF located directly in the folder in alphabetical
-order and generates `verification-results.yaml`. A different report path can
+order and generates `verification-results.out.yaml`. A different report path can
 be provided as a third argument:
 
 [source,bash]
 ----
-python main.py rules.yaml path/to/theses results.yaml
+python main.py rules.yaml path/to/theses results.out.yaml
 ----
 
-Paths may be relative or absolute.
+Paths may be relative or absolute. Report filenames are normalized to end in
+`.out.yaml`; this suffix is ignored by Git.
 
 == Report format
 
