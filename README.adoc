@@ -1,52 +1,20 @@
 = InvCC-FormatoSEP
 
-Research repository comparing rule-based and learning-based methods for verifying the structure and typographic formatting of University of Costa Rica final graduation projects.
+Research comparing rule-based and learning-based verification of University of Costa Rica thesis formatting and structure.
 
-== Resources
+== Projects
 
-* Presentation PDF: _Coming soon._
+* link:corpus-generator/README.adoc[Corpus generator]: creates synthetic theses and ground truth.
+* link:rule-based-verifier/README.adoc[Rule-based verifier]: checks thesis PDFs against the guidelines.
+* Learning-based verifier: not implemented yet.
 
-== Literature-review searches
+== Shared configuration
+
+* link:rules.yaml[rules.yaml]: requirements and detection parameters.
+* link:errors.yaml[errors.yaml]: noncompliance codes and numeric IDs.
+* link:docs/verification-output-contract.md[Output contract]: verifier report format.
+
+== Literature review
 
 * https://docs.google.com/spreadsheets/d/1XZqCQTOZU-ExGWo6d6meIwGrrakKiRfY13OE19MfJDg/edit?usp=sharing[Bibliography worksheet]
-
-Search strategies are documented in link:literature-review/searches/[literature-review/searches/]. Database-specific versions are maintained separately because their syntax may differ.
-
-General query structure:
-
-*DOCUMENT DOMAIN* +
-AND +
-*ASPECT OR PROBLEM* +
-AND +
-*VERIFICATION TASK* +
-AND +
-*COMPUTATIONAL APPROACH* +
-AND +
-*EXPERIMENTAL EVIDENCE*
-
-
-== Shared rules
-
-link:rules.yaml[rules.yaml] is the canonical configuration for document requirements
-and the existing rule-based detection parameters. The corpus generator reads it
-by default; the verifier accepts its path (`../rules.yaml` when run from the
-verifier directory).
-
-The YAML comments identify detection parameters separately from requirements.
-The generator reads the layout fields it supports; its thesis structure templates
-and error mutations remain implemented in Python and LaTeX. Moving the configuration
-does not add support for new requirements.
-
-
-== Shared noncompliance catalog
-
-link:errors.yaml[errors.yaml] defines noncompliance codes and stable numeric IDs
-for ground truth and verifier comparisons. Its entries describe violations,
-not the operations used to generate them. Generator mutations remain in
-`corpus-generator/mutations.py`, which reads IDs from this catalog.
-
-Catalog availability does not imply that every tool implements every code.
-The verifier reports rule identifiers together with textual and numeric
-noncompliance IDs when a matching code is available. Both tools use
-`shared/error_catalog.py` to read the catalog. Findings must not be rejected merely because
-they have no catalog entry.
+* link:literature-review/searches/[Search strategies]
