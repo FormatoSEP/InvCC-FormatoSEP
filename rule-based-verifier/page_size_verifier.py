@@ -43,6 +43,7 @@ def verify_page_size(
                     f"{actual_height:.2f} cm; expected "
                     f"{expected_width:.2f} ± {width_tolerance:.2f} x "
                     f"{expected_height:.2f} ± {height_tolerance:.2f} cm",
+                    violation_id="page_size.not_letter",
                 )
             )
 

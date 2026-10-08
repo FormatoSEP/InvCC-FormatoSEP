@@ -46,7 +46,7 @@ Paths may be relative or absolute. Report filenames are normalized to end in
 
 == Report format
 
-The version 1.0 output contract, including decision semantics and examples,
+The version 1.1 output contract, including decision semantics and examples,
 is documented in link:../docs/verification-output-contract.md[verification-output-contract.md].
 
 The default report is excluded from Git.

@@ -68,6 +68,7 @@ class Violation:
     page_number: int | None
     rule: str
     message: str
+    violation_id: str | None = None
 
 
 @dataclass

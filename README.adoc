@@ -35,7 +35,7 @@ verifier directory).
 The YAML comments identify detection parameters separately from requirements.
 The generator reads the layout fields it supports; its thesis structure templates
 and error mutations remain implemented in Python and LaTeX. Moving the configuration
-does not add support for new requirements or connect the error catalog to reports.
+does not add support for new requirements.
 
 
 == Shared noncompliance catalog
@@ -46,6 +46,7 @@ not the operations used to generate them. Generator mutations remain in
 `corpus-generator/mutations.py`, which reads IDs from this catalog.
 
 Catalog availability does not imply that every tool implements every code.
-The verifier currently reports rule identifiers; adding noncompliance codes to
-its reports is a separate change. Findings must not be rejected merely because
+The verifier reports rule identifiers together with textual and numeric
+noncompliance IDs when a matching code is available. Both tools use
+`shared/error_catalog.py` to read the catalog. Findings must not be rejected merely because
 they have no catalog entry.

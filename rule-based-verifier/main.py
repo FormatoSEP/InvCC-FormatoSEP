@@ -6,6 +6,9 @@ from typing import Any
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from shared.error_catalog import load_error_ids
 from extractor import extract_document
 from models import VerificationResult, Violation
 from rules_reader import load_rules
@@ -13,13 +16,21 @@ from verifier import verify_document
 
 
 def findings_to_report(findings: list[Violation]) -> list[dict[str, Any]]:
-    """Group findings by rule, retaining every page and description."""
+    """Group by rule and noncompliance code, resolving numeric IDs from YAML."""
 
-    groups: dict[str, dict[str, Any]] = {}
+    error_ids = load_error_ids()
+
+    groups: dict[tuple[str, str | None], dict[str, Any]] = {}
     for finding in findings:
         group = groups.setdefault(
-            finding.rule,
-            {"rule": finding.rule, "message": finding.message, "evidence": []},
+            (finding.rule, finding.violation_id),
+            {
+                "rule": finding.rule,
+                "violation_id": finding.violation_id,
+                "violation_numeric_id": error_ids.get(finding.violation_id),
+                "message": finding.message,
+                "evidence": [],
+            },
         )
         group["evidence"].append(
             {"page": finding.page_number, "description": finding.message}
@@ -33,7 +44,7 @@ def findings_to_report(findings: list[Violation]) -> list[dict[str, Any]]:
 
 
 def verify_pdf(pdf_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
-    """Verify one PDF and convert its result to the version 1.0 contract."""
+    """Verify one PDF and convert its result to the version 1.1 contract."""
 
     try:
         document = extract_document(pdf_path)
@@ -71,7 +82,9 @@ def print_pdf_result(pdf_result: dict[str, Any]) -> None:
                     else "Document"
                 )
                 print(
-                    f"- {location} [{kind}: {finding['rule']}]: "
+                    f"- {location} [{kind}: {finding['rule']}; "
+                    f"violation_id={finding['violation_id']}; "
+                    f"violation_numeric_id={finding['violation_numeric_id']}]: "
                     f"{evidence['description']}"
                 )
 
@@ -99,7 +112,7 @@ def write_yaml_report(
             output_path = output_path.with_name(output_path.name + ".out.yaml")
 
     report = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "summary": summarize_results(pdf_results),
         "documents": pdf_results,
     }

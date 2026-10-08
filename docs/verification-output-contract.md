@@ -3,18 +3,18 @@
 ## Scope and version
 
 This contract defines the YAML output of the rule-based and
-learning-based verifiers. The current version is `"1.0"` (a string).
+learning-based verifiers. The current version is `"1.1"` (a string).
 
 The contract describes output data, not the detection method or a closed catalog
-of rules or errors. Existing identifiers are preserved; the report is not
-integrated with the root `errors.yaml` catalog yet.
+of rules or errors. Existing rule identifiers are preserved. Recognized
+noncompliance codes and numeric IDs come from the root `errors.yaml` catalog.
 Messages and descriptions must be written in English. Quoted source text and
 required Spanish wording or patterns are preserved in their original language.
 
 ## Structure
 
 ```yaml
-schema_version: "1.0"
+schema_version: "1.1"
 
 summary:
   total: 3
@@ -32,6 +32,8 @@ documents:
     decision: FAIL
     violations:
       - rule: page_size
+        violation_id: page_size.not_letter
+        violation_numeric_id: 1
         message: Two pages have dimensions different from those required.
         evidence:
           - page: 1
@@ -45,6 +47,8 @@ documents:
     violations: []
     uncertainties:
       - rule: document_structure
+        violation_id: null
+        violation_numeric_id: null
         message: The start of the document body could not be confirmed.
         evidence:
           - page: null
@@ -94,6 +98,8 @@ Entries in both lists have the same structure:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `rule` | Nonempty string | Identifier of the rule being evaluated. |
+| `violation_id` | Nonempty string or `null` | Textual noncompliance code; `null` when no specific code is assigned. |
+| `violation_numeric_id` | Positive integer or `null` | Numeric ID resolved from `errors.yaml`; `null` when the textual code is absent or not cataloged. |
 | `message` | Nonempty string | Human-readable summary of the finding. |
 | `evidence` | Nonempty list | Observations supporting the finding or explaining the uncertainty. |
 
@@ -110,12 +116,32 @@ The rule-based verifier preserves `page_size`, `margin`, `line_spacing`,
 `document_structure`, and `page_numbering`. It uses `pdf_processing` for processing
 uncertainties.
 
-Within each list, the rule-based verifier groups findings by `rule` and preserves
+Within each list, the rule-based verifier groups findings by the pair
+(`rule`, `violation_id`) and preserves
 all observations as evidence entries in detection order. For a single observation,
 the summary matches its description; for multiple observations, the summary states
 the number of findings for that rule. The contract allows multiple findings for
 the same rule if another verifier needs to distinguish them. Messages are not
 stable identifiers and must not be used as keys for comparing results.
+
+The textual ID matches the corpus CSV's `violation_ids` values, and the numeric
+ID matches `violation_numeric_ids`. For example, `margin.inner.too_small` has
+numeric ID `2`. Numeric IDs are read from the catalog, not hardcoded in the
+verifier. Different noncompliance codes for the same rule are separate findings.
+
+If a finding has no specific code, both ID fields are `null`; it remains in the
+report with its message and evidence. If a tool supplies an uncataloged textual
+code, that code is preserved and its numeric ID is `null`. No ID is invented or
+inferred from message wording. These fields do not determine the decision:
+an uncataloged violation can still produce `FAIL`. General uncertainties use
+null IDs; a future verifier may associate an uncertainty with a specific code
+without claiming that the violation was confirmed.
+
+The rule-based verifier assigns codes to matching page-size, margin, numbering,
+and structure checks. Missing required text is not labeled as a missing section.
+Mixed or intermediate line-spacing failures without a matching catalog category
+keep null IDs. This change does not add detection logic for catalog categories
+that the verifier does not already check.
 
 ## Rule-based uncertainties
 
@@ -154,4 +180,9 @@ The console displays the actual report path.
 Consumers of the previous format must read `decision` instead of `passed` and
 obtain page numbers from `evidence` instead of a finding-level `page` field.
 The future learning-based verifier must emit these same fields and follow the
-same decision and counting rules. Error nomenclature is deferred to a later change.
+same decision and counting rules.
+
+Version 1.1 adds the required `violation_id` and `violation_numeric_id` fields to
+every finding, including uncertainties, and separates grouping by noncompliance
+code. Consumers of version 1.0 must accept the new fields and must not assume
+that all findings for one rule are combined into a single entry.

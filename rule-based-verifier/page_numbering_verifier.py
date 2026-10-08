@@ -103,6 +103,7 @@ def select_candidate(
     expected: str,
     style: str,
     violations: list[Violation],
+    part: str,
 ) -> TextLine | None:
     """Prefer numbers in the expected region, then check style and value."""
 
@@ -150,6 +151,7 @@ def select_candidate(
                     "page_numbering",
                     f"Page number uses the wrong style: {values}; "
                     f"expected {style_name}",
+                    violation_id=f"numbering.{part}.wrong_style",
                 )
             )
             return None
@@ -225,6 +227,7 @@ def verify_preliminary_position(
                 page.number,
                 "page_numbering",
                 "Roman page number is not centered in the bottom region",
+                violation_id="numbering.preliminary.wrong_position",
             )
         )
 
@@ -238,6 +241,7 @@ def verify_preliminary_position(
                     f"Page number is {bottom_distance:.2f} cm from the "
                     f"bottom; minimum is {minimum:.2f} cm"
                 ),
+                violation_id="numbering.preliminary.wrong_position",
             )
         )
 
@@ -266,6 +270,7 @@ def verify_main_position(
                 page.number,
                 "page_numbering",
                 "Arabic page number is not in the top-right region",
+                violation_id="numbering.main.wrong_position",
             )
         )
 
@@ -279,6 +284,7 @@ def verify_main_position(
                     f"Page number is {top_distance:.2f} cm from the top; "
                     f"minimum is {minimum_top:.2f} cm"
                 ),
+                violation_id="numbering.main.wrong_position",
             )
         )
 
@@ -292,6 +298,7 @@ def verify_main_position(
                     f"Page number is {right_distance:.2f} cm from the right; "
                     f"minimum is {minimum_right:.2f} cm"
                 ),
+                violation_id="numbering.main.wrong_position",
             )
         )
 
@@ -329,6 +336,7 @@ def verify_page_numbering(
                         page.number,
                         "page_numbering",
                         "Title page must not display its page number",
+                        violation_id="numbering.title.visible",
                     )
                 )
             continue
@@ -341,6 +349,7 @@ def verify_page_numbering(
                 expected,
                 rule["preliminary_pages"]["style"],
                 violations,
+                "preliminary",
             )
             if number is not None:
                 verify_preliminary_position(
@@ -358,6 +367,7 @@ def verify_page_numbering(
             str(expected_number),
             rule["main_content"]["style"],
             violations,
+            "main",
         )
         if number is not None:
             verify_main_position(

@@ -421,6 +421,7 @@ def verify_margins(
                             f"Body {side} margin is at least "
                             f"{observed:.2f} cm; maximum is {maximum:.2f} cm"
                         ),
+                        violation_id=f"margin.{side}.too_large",
                     )
                 )
 
@@ -451,6 +452,7 @@ def verify_margins(
                             f"{side.capitalize()} {role} margin is "
                             f"{actual:.2f} cm; minimum is {minimum:.2f} cm"
                         ),
+                        violation_id=f"margin.{role}.too_small",
                     )
                 )
 
@@ -467,6 +469,7 @@ def verify_margins(
                             f"{side.capitalize()} margin is {actual:.2f} cm; "
                             f"minimum is {minimum:.2f} cm"
                         ),
+                        violation_id=f"margin.{side}.too_small",
                     )
                 )
 
@@ -492,6 +495,7 @@ def verify_margins(
                             f"Body {side} {role} margin is {actual:.2f} cm; "
                             f"maximum is {maximum:.2f} cm"
                         ),
+                        violation_id=f"margin.{role}.too_large",
                     )
                 )
 

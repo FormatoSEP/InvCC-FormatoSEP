@@ -93,6 +93,7 @@ def verify_ordered_sections(
     end_page: int,
     violations: list[Violation],
     content_evidence: dict[str, bool] | None = None,
+    part: str = "presentation",
 ) -> None:
     """Verify that configured sections exist and occur in order."""
 
@@ -130,6 +131,7 @@ def verify_ordered_sections(
                         None,
                         "document_structure",
                         f"Required section {section_id!r} was not found",
+                        violation_id=f"structure.{part}.{section_id.replace('acknowledgements', 'acknowledgments')}.missing",
                     )
                 )
             continue
@@ -159,6 +161,7 @@ def verify_ordered_sections(
                     page_number,
                     "document_structure",
                     f"Section {section_id!r} is out of order",
+                    violation_id=f"structure.{part}.order.wrong",
                 )
             )
         previous_page = max(previous_page, pages[-1])
@@ -233,7 +236,10 @@ def verify_thesis_structure(
         title_page_number += 1
     if title_page_number > len(document.pages):
         violations.append(
-            Violation(None, "document_structure", "Title page is missing")
+            Violation(
+                None, "document_structure", "Title page is missing",
+                violation_id="structure.presentation.title_page.missing",
+            )
         )
         title_page_is_valid = False
     else:
@@ -257,6 +263,7 @@ def verify_thesis_structure(
                 None,
                 "document_structure",
                 "Presentation sections must appear before the main content",
+                violation_id="structure.order.wrong",
             )
         )
     else:
@@ -281,6 +288,7 @@ def verify_thesis_structure(
                 None,
                 "document_structure",
                 "Required section 'introduction' was not found",
+                violation_id="structure.body.introduction.missing",
             )
         )
     elif len(introduction_pages) > 1:
@@ -305,6 +313,7 @@ def verify_thesis_structure(
                 None,
                 "document_structure",
                 "Required section 'conclusions' was not found",
+                violation_id="structure.body.conclusions.missing",
             )
         )
     elif len(conclusions_pages) > 1:
@@ -334,6 +343,10 @@ def verify_thesis_structure(
                         "The body does not contain enough development "
                         "sections between introduction and conclusions"
                     ),
+                    violation_id=(
+                        "structure.body.development.missing"
+                        if not development_sections else None
+                    ),
                 )
             )
 
@@ -344,6 +357,7 @@ def verify_thesis_structure(
         final_start,
         len(document.pages),
         violations,
+        part="final",
     )
 
     return VerificationResult(violations)

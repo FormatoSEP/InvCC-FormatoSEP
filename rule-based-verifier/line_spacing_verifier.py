@@ -154,6 +154,15 @@ def verify_line_spacing(
 
     measured_median = statistics.median(group_ratios)
     allowed_text = " or ".join(f"{value:.1f}" for value in allowed_factors)
+    noncompliant = [
+        ratio for ratio in group_ratios
+        if not is_allowed_spacing(ratio, allowed_factors, tolerance)
+    ]
+    violation_id = None
+    if all(ratio < min(allowed_factors) - tolerance for ratio in noncompliant):
+        violation_id = "line_spacing.too_small"
+    elif all(ratio > max(allowed_factors) + tolerance for ratio in noncompliant):
+        violation_id = "line_spacing.too_large"
     return VerificationResult(
         [
             Violation(
@@ -165,6 +174,7 @@ def verify_line_spacing(
                     f"{minimum_compliance:.0%}. Median measured factor is "
                     f"{measured_median:.2f}"
                 ),
+                violation_id=violation_id,
             )
         ]
     )
