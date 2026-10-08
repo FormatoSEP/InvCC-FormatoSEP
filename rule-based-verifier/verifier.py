@@ -20,6 +20,7 @@ def verify_document(
     """Run enabled rules and return their combined violations."""
 
     violations: list[Violation] = []
+    uncertainties: list[Violation] = []
 
     structure_rule = rules.get("document_structure")
     boundary = None
@@ -27,7 +28,7 @@ def verify_document(
     if structure_rule is not None:
         boundary = detect_main_content_start(document, structure_rule)
         if boundary.status != "detected":
-            structure_violations.append(
+            uncertainties.append(
                 Violation(None, "document_structure", boundary.message)
             )
         else:
@@ -37,6 +38,7 @@ def verify_document(
                 boundary.page_number,
             )
             structure_violations.extend(result.violations)
+            uncertainties.extend(result.uncertainties)
         violations.extend(structure_violations)
 
     format_document = document
@@ -72,6 +74,7 @@ def verify_document(
     if page_size_rule is not None:
         result = verify_page_size(format_document, page_size_rule)
         violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
 
     margin_rule = rules.get("margin")
     if margin_rule is not None:
@@ -95,11 +98,12 @@ def verify_document(
             verify_vertical_maximums=body_structure_is_usable,
         )
         violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
 
     page_numbering_rule = rules.get("page_numbering")
     if page_numbering_rule is not None:
         if boundary is None:
-            violations.append(
+            uncertainties.append(
                 Violation(
                     None,
                     "document_structure",
@@ -120,10 +124,20 @@ def verify_document(
                 boundary.page_number,
             )
             violations.extend(result.violations)
+            uncertainties.extend(result.uncertainties)
+
+        else:
+            uncertainties.append(
+                Violation(
+                    None,
+                    "page_numbering",
+                    "Page numbering could not be verified because the body start or title page is unavailable",
+                )
+            )
 
     line_spacing_rule = rules.get("line_spacing")
     if line_spacing_rule is not None and structure_rule is None:
-        violations.append(
+        uncertainties.append(
             Violation(
                 None,
                 "line_spacing",
@@ -143,7 +157,7 @@ def verify_document(
                 line_spacing_start_page = bookmark_pages.pop()
 
         if line_spacing_start_page is None:
-            violations.append(
+            uncertainties.append(
                 Violation(
                     None,
                     "line_spacing",
@@ -153,7 +167,7 @@ def verify_document(
                     ),
                 )
             )
-            return VerificationResult(violations=violations)
+            return VerificationResult(violations=violations, uncertainties=uncertainties)
 
         bibliography_rule = next(
             section
@@ -193,5 +207,6 @@ def verify_document(
             body_end_page,
         )
         violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
 
-    return VerificationResult(violations=violations)
+    return VerificationResult(violations=violations, uncertainties=uncertainties)

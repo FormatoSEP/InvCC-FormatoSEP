@@ -22,7 +22,8 @@ python main.py rules.yaml thesis.pdf
 
 If the document satisfies every rule, the program prints
 `Verification passed`. Otherwise, it prints the rule, the page when
-applicable, and the reason for the violation.
+applicable, and the reason for each violation or uncertainty.
+Inconclusive documents print `Verification: UNCERTAIN`.
 
 == Verify a folder
 
@@ -44,23 +45,8 @@ Paths may be relative or absolute.
 
 == Report format
 
-[source,yaml]
-----
-summary:
-  total: 2
-  passed: 1
-  failed: 1
-documents:
-  - file: valid_thesis.pdf
-    passed: true
-    violations: []
-  - file: invalid_thesis.pdf
-    passed: false
-    violations:
-      - rule: margin
-        page: 4
-        message: Left inner margin is 3.00 cm; minimum is 3.50 cm
-----
+The version 1.0 output contract, including decision semantics and examples,
+is documented in link:../docs/verification-output-contract.md[verification-output-contract.md].
 
 The default report is excluded from Git.
 

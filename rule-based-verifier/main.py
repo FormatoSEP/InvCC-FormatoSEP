@@ -7,71 +7,94 @@ from typing import Any
 import yaml
 
 from extractor import extract_document
+from models import VerificationResult, Violation
 from rules_reader import load_rules
 from verifier import verify_document
 
 
+def findings_to_report(findings: list[Violation]) -> list[dict[str, Any]]:
+    """Group findings by rule, retaining every page and description."""
+
+    groups: dict[str, dict[str, Any]] = {}
+    for finding in findings:
+        group = groups.setdefault(
+            finding.rule,
+            {"rule": finding.rule, "message": finding.message, "evidence": []},
+        )
+        group["evidence"].append(
+            {"page": finding.page_number, "description": finding.message}
+        )
+    for group in groups.values():
+        if len(group["evidence"]) > 1:
+            group["message"] = (
+                f"{len(group['evidence'])} findings for rule {group['rule']}."
+            )
+    return list(groups.values())
+
+
 def verify_pdf(pdf_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
-    """Verify one PDF and convert its result to report-ready data."""
+    """Verify one PDF and convert its result to the version 1.0 contract."""
 
     try:
         document = extract_document(pdf_path)
         result = verify_document(document, rules)
-        violations = [
-            {
-                "rule": violation.rule,
-                "page": violation.page_number,
-                "message": violation.message,
-            }
-            for violation in result.violations
-        ]
     except Exception as error:
-        violations = [
-            {
-                "rule": "pdf_processing",
-                "page": None,
-                "message": f"Could not process PDF: {error}",
-            }
-        ]
+        result = VerificationResult(
+            violations=[],
+            uncertainties=[
+                Violation(None, "pdf_processing", f"Could not process PDF: {error}")
+            ],
+        )
 
     return {
         "file": pdf_path.name,
-        "passed": not violations,
-        "violations": violations,
+        "decision": result.decision,
+        "violations": findings_to_report(result.violations),
+        "uncertainties": findings_to_report(result.uncertainties),
     }
 
 
 def print_pdf_result(pdf_result: dict[str, Any]) -> None:
-    """Print one PDF result in a compact human-readable form."""
+    """Print the decision and both kinds of findings."""
 
-    if pdf_result["passed"]:
+    if pdf_result["decision"] == "PASS":
         print("Verification passed")
         return
 
-    for violation in pdf_result["violations"]:
-        location = (
-            f"Page {violation['page']}"
-            if violation["page"] is not None
-            else "Document"
-        )
-        print(
-            f"- {location} [{violation['rule']}]: "
-            f"{violation['message']}"
-        )
+    print(f"Verification: {pdf_result['decision']}")
+    for kind in ("violations", "uncertainties"):
+        for finding in pdf_result[kind]:
+            for evidence in finding["evidence"]:
+                location = (
+                    f"Page {evidence['page']}"
+                    if evidence["page"] is not None
+                    else "Document"
+                )
+                print(
+                    f"- {location} [{kind}: {finding['rule']}]: "
+                    f"{evidence['description']}"
+                )
+
+
+def summarize_results(pdf_results: list[dict[str, Any]]) -> dict[str, int]:
+    """Count mutually exclusive document decisions."""
+
+    return {
+        "total": len(pdf_results),
+        "passed": sum(result["decision"] == "PASS" for result in pdf_results),
+        "failed": sum(result["decision"] == "FAIL" for result in pdf_results),
+        "uncertain": sum(result["decision"] == "UNCERTAIN" for result in pdf_results),
+    }
 
 
 def write_yaml_report(
     pdf_results: list[dict[str, Any]], output_path: Path
 ) -> None:
-    """Write deterministic verification results as a YAML report."""
+    """Write a versioned YAML report for either verifier's result contract."""
 
-    passed = sum(result["passed"] for result in pdf_results)
     report = {
-        "summary": {
-            "total": len(pdf_results),
-            "passed": passed,
-            "failed": len(pdf_results) - passed,
-        },
+        "schema_version": "1.0",
+        "summary": summarize_results(pdf_results),
         "documents": pdf_results,
     }
     with output_path.open("w", encoding="utf-8") as output_file:
@@ -134,10 +157,10 @@ def main() -> None:
     )
     write_yaml_report(pdf_results, output_path)
 
-    passed = sum(result["passed"] for result in pdf_results)
+    summary = summarize_results(pdf_results)
     print(
-        f"Verified {len(pdf_results)} PDFs: {passed} passed, "
-        f"{len(pdf_results) - passed} failed"
+        f"Verified {summary['total']} PDFs: {summary['passed']} passed, "
+        f"{summary['failed']} failed, {summary['uncertain']} uncertain"
     )
     print(f"Report written to {output_path}")
 

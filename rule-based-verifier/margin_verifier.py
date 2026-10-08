@@ -345,6 +345,7 @@ def verify_margins(
     """Verify minimum margins and infer maximum body-text margins."""
 
     violations: list[Violation] = []
+    uncertainties: list[Violation] = []
     top_minimum = float(rule["top"]["min"])
     running_headers = detect_running_headers(document, top_minimum)
     body_margins = {
@@ -389,8 +390,16 @@ def verify_margins(
                 "there is not enough body text"
             ),
         }
-        violations.append(
-            Violation(None, "margin", messages[layout.mode])
+        findings = uncertainties if layout.mode == "undetermined" else violations
+        findings.append(Violation(None, "margin", messages[layout.mode]))
+
+    if not verify_vertical_maximums or len(body_vertical_margins) < 3:
+        uncertainties.append(
+            Violation(
+                None,
+                "margin",
+                "Vertical maximum margins could not be verified because body structure or sufficient body text is unavailable",
+            )
         )
 
     if verify_vertical_maximums and len(body_vertical_margins) >= 3:
@@ -486,4 +495,4 @@ def verify_margins(
                     )
                 )
 
-    return VerificationResult(violations=violations)
+    return VerificationResult(violations=violations, uncertainties=uncertainties)

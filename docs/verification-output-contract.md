@@ -1,0 +1,150 @@
+# Verifier Output Contract
+
+## Scope and version
+
+This contract defines the YAML output of the rule-based and
+learning-based verifiers. The current version is `"1.0"` (a string).
+
+The contract describes output data, not the detection method or a closed catalog
+of rules or errors. Existing identifiers are preserved; this change does not
+integrate the report with `corpus-generator/errors.yaml` or modify rule files.
+Messages and descriptions may use any language.
+
+## Structure
+
+```yaml
+schema_version: "1.0"
+
+summary:
+  total: 3
+  passed: 1
+  failed: 1
+  uncertain: 1
+
+documents:
+  - file: thesis_0001.pdf
+    decision: PASS
+    violations: []
+    uncertainties: []
+
+  - file: thesis_0002.pdf
+    decision: FAIL
+    violations:
+      - rule: page_size
+        message: Two pages have dimensions different from those required.
+        evidence:
+          - page: 1
+            description: "Size: 21.00 × 29.70 cm; expected: 21.59 × 27.94 cm."
+          - page: 2
+            description: "Size: 21.00 × 29.70 cm; expected: 21.59 × 27.94 cm."
+    uncertainties: []
+
+  - file: thesis_0003.pdf
+    decision: UNCERTAIN
+    violations: []
+    uncertainties:
+      - rule: document_structure
+        message: The start of the document body could not be confirmed.
+        evidence:
+          - page: null
+            description: Bookmarks and page labels do not identify the start.
+```
+
+All fields shown in the example are required. Empty lists are written as `[]`;
+they are neither omitted nor replaced with `null`. The previous format's `passed`
+boolean is replaced with `decision` in each document.
+
+### Summary
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `total` | Nonnegative integer | Number of reported documents. |
+| `passed` | Nonnegative integer | Documents whose decision is `PASS`. |
+| `failed` | Nonnegative integer | Documents whose decision is `FAIL`. |
+| `uncertain` | Nonnegative integer | Documents whose decision is `UNCERTAIN`. |
+
+The report must satisfy `total = passed + failed + uncertain = len(documents)`.
+These counts refer to documents, not rules or evidence entries.
+
+### Document
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `file` | String | PDF filename, without its path. |
+| `decision` | String | `PASS`, `FAIL`, or `UNCERTAIN`. |
+| `violations` | List of findings | Detected violations. |
+| `uncertainties` | List of findings | Inconclusive checks. |
+
+Decisions are determined in this order:
+
+1. If at least one violation exists, the decision is `FAIL`, even if uncertainties also exist.
+2. If no violations exist but at least one uncertainty exists, the decision is `UNCERTAIN`.
+3. If both lists are empty, the decision is `PASS`.
+
+`PASS` refers to enabled checks within the verifier's scope; it does not certify
+requirements the verifier does not evaluate. An enabled check that cannot be
+completed because of insufficient evidence must report an uncertainty. A rule
+that is not enabled does not, by itself, generate an uncertainty.
+
+### Finding and evidence
+
+Entries in both lists have the same structure:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `rule` | Nonempty string | Identifier of the rule being evaluated. |
+| `message` | Nonempty string | Human-readable summary of the finding. |
+| `evidence` | Nonempty list | Observations supporting the finding or explaining the uncertainty. |
+
+Each evidence entry contains:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `page` | Positive integer or `null` | Physical PDF page number, starting at 1; `null` for document-level evidence. |
+| `description` | Nonempty string | Description of the observation, measurement, or limitation. |
+
+`rule` does not identify an error type or require membership in a catalog.
+A finding is not rejected because its identifier is absent from `errors.yaml`.
+The rule-based verifier preserves `page_size`, `margin`, `line_spacing`,
+`document_structure`, and `page_numbering`. It uses `pdf_processing` for processing
+uncertainties.
+
+Within each list, the rule-based verifier groups findings by `rule` and preserves
+all observations as evidence entries in detection order. For a single observation,
+the summary matches its description; for multiple observations, the summary states
+the number of findings for that rule. The contract allows multiple findings for
+the same rule if another verifier needs to distinguish them. Messages are not
+stable identifiers and must not be used as keys for comparing results.
+
+## Rule-based uncertainties
+
+This version reports the following cases as uncertainties:
+
+- The start of the body cannot be determined from bookmarks and page labels.
+- Page numbering cannot be checked because the body start, a valid title page, or the necessary structure configuration is unavailable.
+- Line spacing cannot be measured because sufficient text, the body start, or the necessary structure configuration is unavailable.
+- The horizontal margin layout cannot be determined, or vertical maximum margins cannot be checked, because structure or sufficient text is unavailable.
+- An exception occurs during PDF extraction or verification. The finding uses `pdf_processing` and `page: null`.
+
+Failure to complete a check does not establish a formatting violation.
+Existing measurements, patterns, and detection thresholds are preserved.
+Other checks retain their current criteria; this change does not redesign
+heuristics or introduce OCR or confidence probabilities.
+
+## Usage and compatibility
+
+The rule-based verifier preserves its command-line interface. From its directory:
+
+```sh
+python main.py rules.yaml thesis.pdf report.yaml
+python main.py rules.yaml path/to/theses report.yaml
+```
+
+Without an output path, a single PDF prints a human-readable console summary.
+A folder generates `verification-results.yaml` by default and processes its PDFs
+in alphabetical order. Console output is not the contract's YAML representation.
+
+Consumers of the previous format must read `decision` instead of `passed` and
+obtain page numbers from `evidence` instead of a finding-level `page` field.
+The future learning-based verifier must emit these same fields and follow the
+same decision and counting rules. Error nomenclature is deferred to a later change.

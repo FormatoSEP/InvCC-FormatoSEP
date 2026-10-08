@@ -130,7 +130,8 @@ def verify_line_spacing(
     minimum_line_pairs = int(rule["minimum_line_pairs"])
     if total_line_pairs < minimum_line_pairs:
         return VerificationResult(
-            [
+            violations=[],
+            uncertainties=[
                 Violation(
                     None,
                     "line_spacing",

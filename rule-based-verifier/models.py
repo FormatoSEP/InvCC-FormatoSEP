@@ -72,12 +72,21 @@ class Violation:
 
 @dataclass
 class VerificationResult:
-    """The violations produced while checking a document."""
+    """Confirmed violations and inconclusive checks for one document."""
 
     violations: list[Violation]
+    uncertainties: list[Violation] = field(default_factory=list)
+
+    @property
+    def decision(self) -> str:
+        """Give confirmed failures priority while retaining uncertainty."""
+
+        if self.violations:
+            return "FAIL"
+        return "UNCERTAIN" if self.uncertainties else "PASS"
 
     @property
     def passed(self) -> bool:
-        """Return whether the verification found no violations."""
+        """Return whether verification completed without findings."""
 
-        return not self.violations
+        return self.decision == "PASS"
