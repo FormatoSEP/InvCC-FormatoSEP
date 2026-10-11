@@ -122,7 +122,7 @@ def make_valid_layout(rules: dict, *, seed: int) -> dict:
             )
         },
         "margins": {
-            "inner_cm": float(margin["inner"]),
+            "inner_cm": float(margin["inner"]["min"]),
             "top_cm": midpoint(margin["top"]),
             "outer_cm": float(margin["outer"]["min"]),
             "bottom_cm": midpoint(margin["bottom"]),

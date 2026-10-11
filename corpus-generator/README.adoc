@@ -23,4 +23,4 @@ python3 main.py --repeat 2
 
 Each run replaces `output/corpus/` with PDFs and `ground_truth.csv`, including textual and numeric error IDs.
 
-Uses link:../rules.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].
+Uses link:../sep-regulation.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].

@@ -1,6 +1,6 @@
 = Rule-based verifier
 
-Checks thesis PDF formatting and structure using PyMuPDF and link:../rules.yaml[shared rules].
+Checks thesis PDF formatting and structure using PyMuPDF and link:../sep-regulation.yaml[shared rules].
 
 == Setup
 
@@ -17,9 +17,10 @@ pip install -r requirements.txt
 
 [source,shell]
 ----
-python main.py ../rules.yaml thesis.pdf
-python main.py ../rules.yaml thesis.pdf results.out.yaml
-python main.py ../rules.yaml path/to/theses results.out.yaml
+python main.py ../sep-regulation.yaml thesis.pdf
+python main.py ../sep-regulation.yaml thesis.pdf results.out.yaml
+python main.py ../sep-regulation.yaml path/to/theses results.out.yaml
+python main.py ../sep-guide.yaml path/to/theses guide-results.out.yaml
 ----
 
 A single PDF without an output path prints its result. Folder verification defaults to `verification-results.out.yaml`.

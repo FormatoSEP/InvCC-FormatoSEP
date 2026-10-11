@@ -132,7 +132,7 @@ def main() -> None:
 
     if len(sys.argv) not in (3, 4):
         print(
-            "Usage: python main.py <rules.yaml> "
+            "Usage: python main.py <rules-file.yaml> "
             "<pdf-file-or-folder> [output.out.yaml]"
         )
         raise SystemExit(1)

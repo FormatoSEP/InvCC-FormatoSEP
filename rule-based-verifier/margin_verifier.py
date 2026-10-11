@@ -431,7 +431,7 @@ def verify_margins(
         if minimum_margins is None:
             continue
 
-        expected_inner = float(rule["inner"])
+        expected_inner = float(rule["inner"]["min"])
         expected_outer_minimum = float(rule["outer"]["min"])
         roles = horizontal_roles(layout, page.number)
 
@@ -480,7 +480,11 @@ def verify_margins(
         maximum_outer = float(rule["outer"]["max"])
         for side in ("left", "right"):
             role = roles[side]
-            maximum = expected_inner if role == "inner" else maximum_outer
+            maximum = (
+                float(rule["inner"]["max"])
+                if role == "inner"
+                else maximum_outer
+            )
             actual = round(page_body_margins[side], 2)
             # A caption or other text reaching the permitted edge provides
             # evidence that a narrower body group is indented, not the frame.

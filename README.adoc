@@ -10,7 +10,8 @@ Research comparing rule-based and learning-based verification of University of C
 
 == Shared configuration
 
-* link:rules.yaml[rules.yaml]: requirements and detection parameters.
+* link:sep-regulation.yaml[sep-regulation.yaml]: SEP requirements and detection parameters.
+* link:sep-guide.yaml[sep-guide.yaml]: SEP review-guide overrides inherited from the regulation.
 * link:errors.yaml[errors.yaml]: noncompliance codes and numeric IDs.
 * link:docs/verification-output-contract.md[Output contract]: verifier report format.
 

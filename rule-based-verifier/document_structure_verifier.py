@@ -206,9 +206,24 @@ def detect_conditional_content(
             for page in pages
             for pattern in text_patterns
         )
+        has_section_content = False
+        if evidence_rule.get("section_content", False):
+            section_pages = find_section_pages(
+                document, section["patterns"], 1, len(document.pages)
+            )
+            headings = compile_patterns(section["patterns"])
+            has_section_content = any(
+                line.text.strip()
+                and not any(pattern.fullmatch(line.text.strip()) for pattern in headings)
+                and not re.fullmatch(r"\d+|[ivxlcdm]+", line.text.strip(), re.IGNORECASE)
+                for page_number in section_pages
+                for block in document.pages[page_number - 1].text_blocks
+                for line in block.lines
+            )
         evidence[section["id"]] = bool(
             has_matching_line
             or has_matching_text
+            or has_section_content
         )
 
     return evidence

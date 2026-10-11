@@ -19,7 +19,7 @@ from specification import generate_spec
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = PROJECT_ROOT / "synthetic_template" / "thesis_template.tex"
-DEFAULT_RULES = PROJECT_ROOT.parent / "rules.yaml"
+DEFAULT_RULES = PROJECT_ROOT.parent / "sep-regulation.yaml"
 DEFAULT_OUTPUT = PROJECT_ROOT / "output" / "corpus"
 
 

@@ -3,7 +3,9 @@
 # "El margen interno de la página será de 3.5 cm y los demás márgenes deberán ser de 2.5 a 3 cm."
 margin:
   unit: cm
-  inner: 3.5
+  inner:
+    min: 3.5
+    max: 3.5
   vertical_maximum_tolerance:
     top: 0.55
     bottom: 0.25
@@ -63,12 +65,22 @@ document_structure:
       - 'tesis.*sometida.*consideración'
       - 'optar al grado'
       - 'costa rica'
+      - '\b[1-9]\d{3}\b'
+  presentation_order:
+    - dedication_acknowledgements
+    - approval_page
+    - table_of_contents
+    - spanish_abstract
+    - other_language_abstract
+    - list_of_tables
+    - list_of_figures
+    - list_of_abbreviations
   presentation_sections:
-    - id: dedication_acknowledgements
+    dedication_acknowledgements:
       required: true
       patterns:
         - '^(?:dedicatoria|agradecimientos|dedicatoria y agradecimientos)$'
-    - id: approval_page
+    approval_page:
       required: true
       match_by_required_text: true
       patterns:
@@ -79,36 +91,40 @@ document_structure:
         - 'universidad de costa rica'
         - 'requisito parcial'
         - 'optar al grado'
-    - id: table_of_contents
+    table_of_contents:
       required: true
       patterns:
-        - '^índice(?: general)?$'
-    - id: spanish_abstract
+        - '^(?:índice(?: general)?|tabla de contenidos?)$'
+    spanish_abstract:
       required: true
       patterns:
         - '^resumen(?: en español)?$'
-    - id: other_language_abstract
+    other_language_abstract:
       required: false
       patterns:
         - '^(?:abstract|summary|resumen en (?!español).+)$'
-    - id: list_of_tables
+    list_of_tables:
       required: when_present
       patterns:
         - '^(?:índice|lista) de (?:cuadros|tablas)$'
       evidence:
         line_patterns:
           - '^(?:tabla|cuadro)\s+[A-Z0-9IVX]+'
-    - id: list_of_figures
+    list_of_figures:
       required: when_present
       patterns:
         - '^(?:índice|lista) de (?:ilustraciones|figuras)(?: y figuras)?$'
       evidence:
         line_patterns:
           - '^(?:figura|ilustración)\s+[A-Z0-9IVX]+'
-    - id: list_of_abbreviations
-      required: true
+    list_of_abbreviations:
+      required: when_present
       patterns:
         - '^(?:índice|lista) de (?:abreviaturas|acrónimos)$'
+      evidence:
+        section_content: true
+        text_patterns:
+          - '\b[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9]{1,}\s*[:=]\s*\S+'
   body:
     introduction_patterns:
       - '^introducción(?:\s+.*)?$'

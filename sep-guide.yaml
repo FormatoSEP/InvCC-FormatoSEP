@@ -1,0 +1,85 @@
+# Based on https://www.sep.ucr.ac.cr/estudiantes/guia_revision_formato.docx
+# Only differences from sep-regulation.yaml are declared here.
+extends: sep-regulation.yaml
+
+margin:
+  # The guide permits an inner margin between 3.5 and 4 cm.
+  inner:
+    min: 3.5
+    max: 4.0
+
+page_numbering:
+  main_content:
+    minimum_top_distance: 2.5
+    minimum_right_distance: 2.5
+
+document_structure:
+  title_page:
+    # Keep the agreed digital-PDF exception: a blank sheet may be added in print.
+    required_text:
+      - 'universidad de costa rica'
+      - 'sistema de estudios de posgrado'
+      - '(?:tesis|trabajo final de investigación aplicada).*sometid[oa].*consideración'
+      - 'comisión del programa de estudios de posgrado'
+      - 'optar al grado y título'
+      - '(?:maestría (?:académica|profesional)|doctorado académico)'
+      - 'ciudad universitaria.*rodrigo facio'
+      - 'costa rica'
+      - '\b[1-9]\d{3}\b'
+  presentation_order:
+    - dedication_acknowledgements
+    - approval_page
+    - table_of_contents
+    - spanish_abstract
+    - other_language_abstract
+    - list_of_cuadros
+    - list_of_tables
+    - list_of_figures
+    - list_of_illustrations
+    - list_of_abbreviations
+  presentation_sections:
+    dedication_acknowledgements:
+      required: false
+      allow_multiple: true
+      patterns:
+        - '^(?:dedicatoria|agradecimientos|dedicatoria y agradecimientos)$'
+    approval_page:
+      required: true
+      match_by_required_text: true
+      patterns:
+        - '^hoja de aprobación$'
+      required_text:
+        - '(?:esta tesis|este trabajo final de investigación aplicada) fue aceptad[oa]'
+        - 'programa de estudios de posgrado'
+        - 'universidad de costa rica'
+        - 'requisito parcial'
+        - 'optar al grado y título'
+        - '(?:maestría (?:académica|profesional)|doctorado académico)'
+    list_of_cuadros:
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de cuadros$'
+      evidence:
+        line_patterns:
+          - '^cuadro\s+[A-Z0-9IVX]+'
+    list_of_tables:
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de tablas$'
+      evidence:
+        line_patterns:
+          - '^tabla\s+[A-Z0-9IVX]+'
+    list_of_figures:
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de figuras$'
+      evidence:
+        line_patterns:
+          - '^figura\s+[A-Z0-9IVX]+'
+    list_of_illustrations:
+      required: when_present
+      patterns:
+        - '^(?:índice|lista) de ilustraciones$'
+      evidence:
+        line_patterns:
+          - '^ilustración\s+[A-Z0-9IVX]+'

@@ -9,7 +9,18 @@ import yaml
 def load_rules(yaml_path: str | Path) -> dict[str, Any]:
     """Load rules, resolving an optional parent relative to the child file."""
 
-    return _load_rules(Path(yaml_path).resolve(), ())
+    rules = _load_rules(Path(yaml_path).resolve(), ())
+    structure = rules.get("document_structure", {})
+    sections = structure.get("presentation_sections")
+    if isinstance(sections, dict):
+        order = structure["presentation_order"]
+        if len(order) != len(set(order)) or set(order) != set(sections):
+            raise ValueError("presentation_order must list each presentation section exactly once")
+        structure["presentation_sections"] = [
+            {**sections[section_id], "id": section_id}
+            for section_id in order
+        ]
+    return rules
 
 
 def merge_rules(parent: dict[str, Any], child: dict[str, Any]) -> dict[str, Any]:
