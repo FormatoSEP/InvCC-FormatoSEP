@@ -80,10 +80,11 @@ STRUCTURE_REMOVALS = {
         "presentation",
         structure.LIST_OF_FIGURES,
     ),
-    "structure.presentation.list_of_abbreviations.missing": (
-        "presentation",
-        structure.LIST_OF_ABBREVIATIONS,
-    ),
+    # Disabled while a missing abbreviation list is not independently required.
+    # "structure.presentation.list_of_abbreviations.missing": (
+    #     "presentation",
+    #     structure.LIST_OF_ABBREVIATIONS,
+    # ),
     "structure.body.introduction.missing": ("body", structure.INTRODUCTION),
     "structure.body.development.missing": ("body", structure.DEVELOPMENT),
     "structure.body.conclusions.missing": ("body", structure.CONCLUSIONS),

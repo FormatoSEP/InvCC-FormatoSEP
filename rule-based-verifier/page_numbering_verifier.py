@@ -100,7 +100,7 @@ def matches_number_style(text: str, style: str) -> bool:
 
 def select_candidate(
     page: Page,
-    expected: str,
+    expected: str | None,
     style: str,
     violations: list[Violation],
     part: str,
@@ -173,7 +173,7 @@ def select_candidate(
     candidate = candidates[0]
     actual = candidate.text.strip()
 
-    if actual != expected:
+    if expected is not None and actual != expected:
         violations.append(
             Violation(
                 page.number,
@@ -307,10 +307,13 @@ def verify_page_numbering(
     document: Document,
     rule: dict[str, Any],
     main_content_start_page: int,
+    *,
+    title_page_is_valid: bool = True,
 ) -> VerificationResult:
     """Verify hidden title numbering and visible preliminary/body numbers."""
 
     violations: list[Violation] = []
+    uncertainties: list[Violation] = []
     title_page_rule = rule["title_page"]
     title_page = int(title_page_rule["physical_page"])
     if (
@@ -319,12 +322,18 @@ def verify_page_numbering(
     ):
         title_page += 1
     main_start = main_content_start_page
+    if not title_page_is_valid:
+        uncertainties.append(Violation(
+            None, "page_numbering",
+            "Title-page numbering and preliminary number values could not be verified "
+            "because a valid title page is unavailable; styles and positions were checked",
+        ))
 
     for page in document.pages:
         if page.number < title_page:
             continue
 
-        if page.number == title_page:
+        if page.number == title_page and title_page_is_valid:
             visible_title_numbers = [
                 line
                 for line in find_number_candidates(page)
@@ -343,7 +352,7 @@ def verify_page_numbering(
 
         if page.number < main_start:
             logical_page_number = page.number - title_page + 1
-            expected = to_roman(logical_page_number)
+            expected = to_roman(logical_page_number) if title_page_is_valid else None
             number = select_candidate(
                 page,
                 expected,
@@ -374,4 +383,4 @@ def verify_page_numbering(
                 page, number, rule["main_content"], violations
             )
 
-    return VerificationResult(violations=violations)
+    return VerificationResult(violations=violations, uncertainties=uncertainties)
