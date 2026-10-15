@@ -21,6 +21,8 @@ python3 main.py
 python3 main.py --repeat 2
 ----
 
-Each run replaces `output/corpus/` with PDFs and `ground_truth.csv`, including textual and numeric error IDs.
+Each run replaces `output/corpus/` with PDFs and `ground_truth.yaml`, a list of
+document records with an `errors` list. Each error contains `id` and `numeric_id`;
+valid documents have `errors: []`.
 
 Uses link:../sep-regulation.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].
