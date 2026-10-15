@@ -3,9 +3,7 @@
 extends: sep-regulation.yaml
 
 margin:
-  # The guide permits an inner margin between 3.5 and 4 cm.
   inner:
-    min: 3.5
     max: 4.0
 
 page_numbering:
@@ -15,7 +13,6 @@ page_numbering:
 
 document_structure:
   title_page:
-    # Keep the agreed digital-PDF exception: a blank sheet may be added in print.
     required_text:
       - 'universidad de costa rica'
       - 'sistema de estudios de posgrado'
@@ -26,6 +23,7 @@ document_structure:
       - 'ciudad universitaria.*rodrigo facio'
       - 'costa rica'
       - '\b[1-9]\d{3}\b'
+    text_order: prescribed
   presentation_order:
     - dedication_acknowledgements
     - approval_page
@@ -41,13 +39,10 @@ document_structure:
     dedication_acknowledgements:
       required: false
       allow_multiple: true
-      patterns:
-        - '^(?:dedicatoria|agradecimientos|dedicatoria y agradecimientos)$'
+      heading_order:
+        - '^dedicatoria$'
+        - '^agradecimientos$'
     approval_page:
-      required: true
-      match_by_required_text: true
-      patterns:
-        - '^hoja de aprobación$'
       required_text:
         - '(?:esta tesis|este trabajo final de investigación aplicada) fue aceptad[oa]'
         - 'programa de estudios de posgrado'
@@ -55,6 +50,15 @@ document_structure:
         - 'requisito parcial'
         - 'optar al grado y título'
         - '(?:maestría (?:académica|profesional)|doctorado académico)'
+      forbidden_headings:
+        - '^hoja de aprobación$'
+        - '^aprobación$'
+      required_roles:
+        - '(?:decano|decana|representante).*sistema de estudios de posgrado'
+        - '(?:director|directora).*tesis|profesor(?:a)?(?: o profesora)? guía'
+        - 'asesor(?:a)?|lector(?:a)?'
+        - '(?:director|directora|coordinador|coordinadora|representante).*programa'
+        - 'candidat[oa]|sustentante'
     list_of_cuadros:
       required: when_present
       patterns:
@@ -62,20 +66,21 @@ document_structure:
       evidence:
         line_patterns:
           - '^cuadro\s+[A-Z0-9IVX]+'
+      page_references: true
     list_of_tables:
-      required: when_present
       patterns:
         - '^(?:índice|lista) de tablas$'
       evidence:
         line_patterns:
           - '^tabla\s+[A-Z0-9IVX]+'
+      page_references: true
     list_of_figures:
-      required: when_present
       patterns:
         - '^(?:índice|lista) de figuras$'
       evidence:
         line_patterns:
           - '^figura\s+[A-Z0-9IVX]+'
+      page_references: true
     list_of_illustrations:
       required: when_present
       patterns:
@@ -83,3 +88,44 @@ document_structure:
       evidence:
         line_patterns:
           - '^ilustración\s+[A-Z0-9IVX]+'
+      page_references: true
+    spanish_abstract:
+      maximum_pages: 1
+      required_heading: ^resumen$
+    other_language_abstract:
+      maximum_pages: 1
+    table_of_contents:
+      page_references:
+        include_title_page: true
+        title_entry_patterns:
+          - portada
+          - hoja de título
+  additional_preliminary_sections: after_prescribed
+  body:
+    chapter_start:
+      position: new_page
+      outline_level: 1
+      header_region_cm: 2.5
+      minimum_prose_width_ratio: 0.35
+  final_sections_format: same_as_body
+
+line_spacing:
+  scope: whole_document
+  consistent: true
+  abstract_allowed_factors:
+    - 1.0
+    - 1.5
+    - 2.0
+  excluded_sections:
+    - title_page
+    - approval_page
+    - table_of_contents
+    - list_of_cuadros
+    - list_of_tables
+    - list_of_figures
+    - list_of_illustrations
+    - list_of_abbreviations
+
+typography:
+  minimum_body_lines: 5
+  minimum_family_ratio: 0.95

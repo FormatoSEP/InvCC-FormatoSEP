@@ -11,6 +11,7 @@ class TextLine:
     bounding_box: tuple[float, float, float, float]
     font_size: float | None = None
     baseline_y: float | None = None
+    font_names: tuple[str, ...] = ()
 
 
 @dataclass

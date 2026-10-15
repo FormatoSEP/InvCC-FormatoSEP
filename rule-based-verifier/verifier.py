@@ -6,13 +6,18 @@ from document_structure_verifier import (
     find_section_pages,
     verify_body_order,
     verify_thesis_structure,
+    verify_structure_properties,
+    section_ranges,
 )
-from line_spacing_verifier import verify_line_spacing
+from line_spacing_verifier import verify_line_spacing, verify_document_spacing
+from typography_verifier import verify_typography
 from margin_verifier import verify_margins
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import verify_page_numbering
 from page_size_verifier import verify_page_size
 from structure_detector import detect_main_content_start
+
+
 
 
 def verify_document(
@@ -43,8 +48,12 @@ def verify_document(
             uncertainties.extend(result.uncertainties)
         violations.extend(structure_violations)
 
+        result = verify_structure_properties(document, structure_rule)
+        violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
+
     format_document = document
-    if structure_rule is not None:
+    if structure_rule is not None and structure_rule.get("final_sections_format") != "same_as_body":
         appendices_rule = next(
             (
                 section
@@ -75,6 +84,12 @@ def verify_document(
     page_size_rule = rules.get("page_size")
     if page_size_rule is not None:
         result = verify_page_size(format_document, page_size_rule)
+        violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
+
+    typography_rule = rules.get("typography")
+    if typography_rule is not None:
+        result = verify_typography(format_document, typography_rule)
         violations.extend(result.violations)
         uncertainties.extend(result.uncertainties)
 
@@ -138,6 +153,19 @@ def verify_document(
             )
 
     line_spacing_rule = rules.get("line_spacing")
+    if line_spacing_rule is not None and line_spacing_rule.get("scope") == "whole_document":
+        ranges = section_ranges(document, structure_rule) if structure_rule else {}
+        if structure_rule:
+            title_rule = structure_rule["title_page"]
+            title_page = title_rule["physical_page"]
+            if (title_page <= len(document.pages) and title_rule.get("allow_preceding_blank_page")
+                    and document.pages[title_page - 1].is_blank):
+                title_page += 1
+            ranges["title_page"] = [(title_page, title_page)]
+        result = verify_document_spacing(format_document, ranges, line_spacing_rule)
+        violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
+        line_spacing_rule = None
     if line_spacing_rule is not None and structure_rule is None:
         uncertainties.append(
             Violation(

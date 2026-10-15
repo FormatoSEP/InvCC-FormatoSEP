@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from models import Document, Page, VerificationResult, Violation
+from margin_verifier import is_page_number_line
 
 
 def page_text(page: Page) -> str:
@@ -447,3 +448,146 @@ def verify_thesis_structure(
     )
 
     return VerificationResult(violations)
+
+
+def section_ranges(document: Document, structure: dict[str, Any]) -> dict[str, list[tuple[int, int]]]:
+    """Find preliminary section spans using the next section or body boundary."""
+
+    starts = {
+        section["id"]: find_section_pages(document, section["patterns"], 1, len(document.pages))
+        for section in structure["presentation_sections"]
+    }
+    # Approval pages without titles are located by their required text.
+    for section in structure["presentation_sections"]:
+        if not starts[section["id"]] and section.get("match_by_required_text"):
+            starts[section["id"]] = [
+                page.number for page in document.pages
+                if all(re.search(pattern, page_text(page), re.I) for pattern in section["required_text"])
+            ]
+    boundaries = {n for pages in starts.values() for n in pages}
+    boundaries.update(find_section_pages(document, structure["main_content_markers"], 1, len(document.pages)))
+    boundaries.update(entry.page_number for entry in document.outline)
+    return {
+        key: [(start, min((n for n in boundaries if n > start), default=len(document.pages) + 1) - 1)
+              for start in pages]
+        for key, pages in starts.items()
+    }
+
+
+def verify_structure_properties(document: Document, rule: dict[str, Any]) -> VerificationResult:
+    """Apply optional properties of existing title, section, and body rules."""
+
+    violations, uncertainties = [], []
+    title_rule = rule["title_page"]
+    sections = rule["presentation_sections"]
+    section_fields = ("maximum_pages", "required_heading", "forbidden_headings",
+                      "required_roles", "heading_order", "page_references")
+    has_section_checks = any(section.get(key) is not None for section in sections for key in section_fields)
+    chapter_rule = rule["body"].get("chapter_start")
+    if not (title_rule.get("text_order") or has_section_checks
+            or rule.get("additional_preliminary_sections") or chapter_rule):
+        return VerificationResult([])
+
+    if title_rule.get("text_order") == "prescribed":
+        number = int(title_rule["physical_page"])
+        if (number <= len(document.pages) and title_rule.get("allow_preceding_blank_page")
+                and document.pages[number - 1].is_blank):
+            number += 1
+        if number > len(document.pages):
+            uncertainties.append(Violation(None, "document_structure", "Title page unavailable for text-order checks"))
+        else:
+            text = page_text(document.pages[number - 1])
+            position = 0
+            for pattern in title_rule["required_text"]:
+                match = re.search(pattern, text[position:], re.I)
+                if match is None:
+                    violations.append(Violation(number, "document_structure", f"Title-page text is missing or out of order: {pattern}"))
+                    break
+                position += match.end()
+
+    ranges = section_ranges(document, rule)
+    for section in sections:
+        key = section["id"]
+        for start, end in ranges[key]:
+            page = document.pages[start - 1]
+            lines = [line for block in page.text_blocks for line in block.lines]
+            for line in lines:
+                if any(re.fullmatch(pattern, line.text.strip(), re.I)
+                       for pattern in section.get("forbidden_headings", [])):
+                    violations.append(Violation(start, "document_structure", f"Section {key!r} must not have heading {line.text.strip()!r}"))
+            for pattern in section.get("required_roles", []):
+                if not re.search(pattern, page_text(page), re.I):
+                    violations.append(Violation(start, "document_structure", f"Section {key!r} is missing a required tribunal role: {pattern}"))
+            if section.get("required_heading") and not any(
+                    re.fullmatch(section["required_heading"], line.text.strip(), re.I) for line in lines):
+                violations.append(Violation(start, "document_structure", f"Section {key!r} must use its prescribed heading"))
+            if section.get("maximum_pages") is not None:
+                occupied = [p for p in document.pages if start <= p.number <= end
+                            and any(not is_page_number_line(line, p) for block in p.text_blocks for line in block.lines)]
+                if len(occupied) > section["maximum_pages"]:
+                    violations.append(Violation(start, "document_structure", f"Section {key!r} occupies {len(occupied)} pages; maximum is {section['maximum_pages']}"))
+
+        previous = 0
+        for pattern in section.get("heading_order", []):
+            pages = find_section_pages(document, [pattern], 1, len(document.pages))
+            if pages:
+                if min(pages) < previous:
+                    violations.append(Violation(min(pages), "document_structure", f"Headings in section {key!r} are out of order"))
+                previous = max(previous, min(pages))
+
+    if rule.get("additional_preliminary_sections") == "after_prescribed":
+        known_pages = {start for spans in ranges.values() for start, _ in spans}
+        last = max(known_pages, default=0)
+        for entry in document.outline:
+            if entry.page_number < last and entry.page_number not in known_pages:
+                violations.append(Violation(entry.page_number, "document_structure", f"Additional preliminary section {entry.title!r} must follow the prescribed sections"))
+
+    if chapter_rule and chapter_rule.get("position") == "new_page":
+        result = verify_chapter_starts(document, rule, chapter_rule)
+        violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
+    if any(section.get("page_references") for section in sections):
+        # Import only here: index helpers also use the section-location functions.
+        from index_verifier import verify_indexes
+        result = verify_indexes(document, ranges, rule)
+        violations.extend(result.violations)
+        uncertainties.extend(result.uncertainties)
+    return VerificationResult(violations, uncertainties)
+
+
+def heading_text(text: str) -> str:
+    """Normalize visible chapter numbering for comparison with bookmarks."""
+
+    return re.sub(r"^(?:capítulo\s+)?(?:\d+(?:\.\d+)*|[ivxlcdm]+)[.:\s]+", "", text.strip(), flags=re.I).casefold()
+
+
+def verify_chapter_starts(document: Document, structure: dict, rule: dict) -> VerificationResult:
+    """Check visible bookmarked chapter starts for preceding body text."""
+
+    violations, uncertainties = [], []
+    starts = find_section_pages(document, structure["main_content_markers"], 1, len(document.pages))
+    if not starts:
+        return VerificationResult([], [Violation(None, "document_structure", "Main-content start unavailable for chapter checks")])
+    finals = {n for section in structure["final_sections"]
+              for n in find_section_pages(document, section["patterns"], starts[0], len(document.pages))}
+    end = min(finals, default=len(document.pages) + 1)
+    entries = [entry for entry in document.outline if entry.level == rule["outline_level"] and starts[0] <= entry.page_number < end]
+    if not entries:
+        uncertainties.append(Violation(None, "document_structure", "No chapter bookmarks available to identify chapter starts"))
+    for entry in entries:
+        page = document.pages[entry.page_number - 1]
+        headings = [line for block in page.text_blocks for line in block.lines
+                    if heading_text(line.text) == heading_text(entry.title)]
+        if not headings:
+            uncertainties.append(Violation(page.number, "document_structure", f"Visible heading for chapter {entry.title!r} could not be located"))
+            continue
+        largest_size = max((line.font_size or 0) for line in headings)
+        heading_y = min(line.bounding_box[1] for line in headings if (line.font_size or 0) == largest_size)
+        preceding_prose = [line for block in page.text_blocks for line in block.lines
+                           if line.bounding_box[3] < heading_y
+                           and line.bounding_box[1] >= rule["header_region_cm"] * 72 / 2.54
+                           and line.bounding_box[2] - line.bounding_box[0] >= page.width * rule["minimum_prose_width_ratio"]
+                           and len(line.text.strip()) >= 40]
+        if preceding_prose:
+            violations.append(Violation(page.number, "document_structure", f"Chapter {entry.title!r} begins after body text on the same page"))
+    return VerificationResult(violations, uncertainties)

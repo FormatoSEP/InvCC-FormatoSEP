@@ -3,7 +3,8 @@
 import statistics
 from typing import Any
 
-from models import Document, Page, TextLine, VerificationResult, Violation
+from models import Document, Page, TextBlock, TextLine, VerificationResult, Violation
+from margin_verifier import body_text_lines
 
 
 def horizontal_overlap_ratio(first: TextLine, second: TextLine) -> float:
@@ -178,3 +179,38 @@ def verify_line_spacing(
             )
         ]
     )
+
+
+def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> VerificationResult:
+    """Check prose spacing across the PDF, allowing single-spaced abstracts."""
+
+    abstract_pages = {n for key in ("spanish_abstract", "other_language_abstract")
+                      for start, end in ranges.get(key, []) for n in range(start, end + 1)}
+    excluded_pages = {n for key in rule.get("excluded_sections", [])
+                      for start, end in ranges.get(key, []) for n in range(start, end + 1)}
+    violations, uncertainties, factors = [], [], []
+    pair_count = 0
+    for page in document.pages:
+        if page.number in excluded_pages:
+            continue
+        lines = body_text_lines(page)
+        if not lines:
+            continue
+        # Measure prose only; headings, table rows and signature lines do not
+        # describe paragraph leading even when PyMuPDF groups them together.
+        prose_page = Page(page.number, page.width, page.height,
+                          [TextBlock("", (0, 0, page.width, page.height), lines)])
+        groups = page_spacing_groups(prose_page, rule)
+        allowed = rule["abstract_allowed_factors"] if page.number in abstract_pages else rule["allowed_factors"]
+        for group in groups:
+            pair_count += len(group)
+            factor = statistics.median(group)
+            if not is_allowed_spacing(factor, allowed, rule["tolerance"]):
+                violations.append(Violation(page.number, "line_spacing", f"Measured line-spacing factor {factor:.2f}; allowed factors are {allowed}"))
+            elif page.number not in abstract_pages:
+                factors.append(min(allowed, key=lambda value: abs(value - factor)))
+    if pair_count < rule["minimum_line_pairs"]:
+        uncertainties.append(Violation(None, "line_spacing", "Not enough comparable text lines for document-wide spacing checks"))
+    if rule.get("consistent") and len(set(factors)) > 1:
+        violations.append(Violation(None, "line_spacing", "Prose mixes 1.5 and double spacing outside the abstract exception"))
+    return VerificationResult(violations, uncertainties)

@@ -43,6 +43,7 @@ def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
                     bounding_box=tuple(raw_line["bbox"]),
                     font_size=font_size,
                     baseline_y=baseline_y,
+                    font_names=tuple(sorted({span["font"] for span in spans})),
                 )
             )
 
