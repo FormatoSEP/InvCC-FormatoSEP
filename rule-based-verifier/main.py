@@ -100,6 +100,16 @@ def summarize_results(pdf_results: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
+def build_report(pdf_results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build a versioned report from document verification results."""
+
+    return {
+        "schema_version": "1.1",
+        "summary": summarize_results(pdf_results),
+        "documents": pdf_results,
+    }
+
+
 def write_yaml_report(
     pdf_results: list[dict[str, Any]], output_path: Path
 ) -> Path:
@@ -111,11 +121,7 @@ def write_yaml_report(
         else:
             output_path = output_path.with_name(output_path.name + ".out.yaml")
 
-    report = {
-        "schema_version": "1.1",
-        "summary": summarize_results(pdf_results),
-        "documents": pdf_results,
-    }
+    report = build_report(pdf_results)
     with output_path.open("w", encoding="utf-8") as output_file:
         yaml.safe_dump(
             report,
