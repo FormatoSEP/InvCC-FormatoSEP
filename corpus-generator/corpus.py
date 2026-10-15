@@ -1,4 +1,4 @@
-"""Orchestrate flat, reproducible PDF corpus generation."""
+"""Generate a flat PDF corpus covering combinations of error categories."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from assets import write_synthetic_png
 from compiler import compile_thesis
 from ground_truth import record_from_metadata, write_yaml as write_ground_truth_yaml
 from latex_renderer import render_thesis
-from mutations import GENERATION_CASES
+from mutations import generate_cases
 from specification import generate_spec
 
 
@@ -42,12 +42,13 @@ def prepare_output_directory(output_dir: Path) -> None:
 def generate_corpus(
     repeat: int,
     *,
+    seed: int | None = None,
     output_dir: Path = DEFAULT_OUTPUT,
     template_path: Path = DEFAULT_TEMPLATE,
     rules_path: Path = DEFAULT_RULES,
 ) -> int:
-    """Generate all single-error cases for the requested number of waves."""
-    cases = GENERATION_CASES * repeat
+    """Generate all category combinations with randomly selected error variants."""
+    cases = generate_cases(repeat, seed)
     total = len(cases)
     template = template_path.read_text(encoding="utf-8")
     rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
@@ -58,8 +59,8 @@ def generate_corpus(
     ground_truth_records: list[dict] = []
     failures: list[str] = []
 
-    for position, mutation_id in enumerate(cases, 1):
-        spec = generate_spec(position, rules, mutation_id)
+    for position, mutation_ids in enumerate(cases, 1):
+        spec = generate_spec(position, rules, mutation_ids)
         output_pdf = output_dir / f"{spec['id']}.pdf"
         print(f"[{position}/{total}] {spec['id']}: compiling...", flush=True)
         with tempfile.TemporaryDirectory(prefix=f"{spec['id']}-") as directory:

@@ -6,17 +6,12 @@ from pathlib import Path
 
 import yaml
 
-from mutations import ERROR_NUMERIC_IDS
-
 
 def record_from_metadata(metadata: dict) -> dict:
     """Convert one thesis specification into a ground-truth record."""
-    violation_id = metadata["violation_id"]
     return {
         "document_id": metadata["id"],
-        "errors": [
-            {"id": violation_id, "numeric_id": ERROR_NUMERIC_IDS[violation_id]}
-        ] if violation_id else [],
+        "errors": list(metadata["violation_ids"]),
     }
 
 

@@ -1,6 +1,8 @@
 = Synthetic thesis corpus generator
 
-Generates reproducible theses: one valid document and one per implemented error, with ground truth.
+Each wave includes a valid thesis, every individual error variant, and one thesis
+per combination of multiple error categories. Combined cases use one randomly
+chosen variant per category.
 
 == Setup
 
@@ -19,10 +21,14 @@ pip install -r requirements.txt
 ----
 python3 main.py
 python3 main.py --repeat 2
+python3 main.py --seed 42
 ----
 
+Use `--repeat` for additional waves and `--seed` to reproduce variant selection.
+Without a seed, each run makes a new random selection.
+
 Each run replaces `output/corpus/` with PDFs and `ground_truth.yaml`, a list of
-document records with an `errors` list. Each error contains `id` and `numeric_id`;
+document records with an `errors` list containing error IDs as strings;
 valid documents have `errors: []`.
 
 Uses link:../sep-regulation.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].

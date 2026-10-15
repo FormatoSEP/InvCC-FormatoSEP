@@ -1,8 +1,9 @@
-"""Construct valid layouts and apply one controlled thesis mutation."""
+"""Select error combinations and apply controlled thesis mutations."""
 
 from __future__ import annotations
 
 import random
+from itertools import combinations
 
 import document_structure as structure
 from error_catalog import load_error_ids
@@ -97,7 +98,36 @@ LOW_LEVEL_MUTATION_IDS = tuple(
         key=ERROR_NUMERIC_IDS.__getitem__,
     )
 )
-GENERATION_CASES = (None, *LOW_LEVEL_MUTATION_IDS)
+ERROR_GROUPS = ("page_size", "margin", "line_spacing", "numbering", "structure")
+
+
+def generate_cases(repeat: int, seed: int | None = None) -> list[tuple[str, ...]]:
+    """Include every single error, then sample variants for multi-category subsets."""
+    if repeat < 1:
+        raise ValueError("repeat must be at least 1")
+    rng = random.Random(seed)
+    variants = {
+        group: [identifier for identifier in LOW_LEVEL_MUTATION_IDS
+                if identifier.partition(".")[0] == group]
+        for group in ERROR_GROUPS
+    }
+    cases = []
+    for _ in range(repeat):
+        cases.append(())
+        cases.extend((identifier,) for identifier in LOW_LEVEL_MUTATION_IDS)
+        for size in range(2, len(ERROR_GROUPS) + 1):
+            for groups in combinations(ERROR_GROUPS, size):
+                selected = {group: rng.choice(variants[group])
+                            for group in groups if group != "numbering"}
+                if "numbering" in groups:
+                    candidates = variants["numbering"]
+                    # A removed title page cannot exhibit a visible page number.
+                    if selected.get("structure") == "structure.presentation.title_page.missing":
+                        candidates = [identifier for identifier in candidates
+                                      if identifier != "numbering.title.visible"]
+                    selected["numbering"] = rng.choice(candidates)
+                cases.append(tuple(selected[group] for group in groups))
+    return cases
 
 
 def midpoint(bounds: dict) -> float:
