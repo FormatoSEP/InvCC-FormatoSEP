@@ -1,22 +1,25 @@
-"""Check contents and illustration-list references against PDF page labels."""
+"""Check contents and illustration-list references against logical page numbers."""
 
 import re
 
-from document_structure_verifier import find_section_pages, page_text
+from document_structure_verifier import (
+    caption_details, document_before_appendices, find_section_pages,
+)
 from models import Document, VerificationResult, Violation
+from page_numbering_verifier import find_number_candidates, is_in_number_region, to_roman
 
 
-def verify_indexes(document: Document, ranges: dict, structure: dict) -> VerificationResult:
-    """Check index entries against PDF page labels and visible captions."""
+def logical_page_label(document: Document, number: int, structure: dict) -> str | None:
+    """Read PDF labels or visible numbers, respecting the hidden Roman title page."""
 
-    violations, uncertainties = [], []
-    # PDF labels give logical page values without guessing physical offsets.
-    from page_numbering_verifier import to_roman
-    def label(number: int) -> str | None:
-        """Return a logical label when the PDF defines one."""
-        labels = [item for item in document.page_labels if item.start_page <= number]
-        if not labels:
-            return None
+    title = structure["title_page"]["physical_page"]
+    if (title <= len(document.pages) and structure["title_page"].get("allow_preceding_blank_page")
+            and document.pages[title - 1].is_blank):
+        title += 1
+    if number == title:
+        return "i"
+    labels = [item for item in document.page_labels if item.start_page <= number]
+    if labels:
         item = max(labels, key=lambda item: item.start_page)
         value = item.first_page_number + number - item.start_page
         if item.style == "D":
@@ -24,59 +27,139 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
         if item.style in ("r", "R"):
             text = to_roman(value)
             return item.prefix + (text.upper() if item.style == "R" else text)
-        return None
+        if not item.style and item.prefix:
+            return item.prefix
+    page = document.pages[number - 1]
+    candidates = [line.text.strip() for line in find_number_candidates(page)
+                  if is_in_number_region(line, page, "lower_roman")
+                  or is_in_number_region(line, page, "arabic")]
+    return candidates[0] if len(candidates) == 1 else None
 
+
+def index_entries(document: Document, start: int, end: int, patterns: list[str]) -> list[tuple[str, str]]:
+    """Reconstruct index rows by coordinates, joining wrapped titles."""
+
+    entries = []
+    pending = []
+    for page in document.pages:
+        if not start <= page.number <= end:
+            continue
+        rows: list[list] = []
+        lines = sorted((line for block in page.text_blocks for line in block.lines),
+                       key=lambda line: (line.bounding_box[1], line.bounding_box[0]))
+        for line in lines:
+            if rows and abs(rows[-1][0] - line.bounding_box[1]) <= 3:
+                rows[-1][1].append(line)
+            else:
+                rows.append([line.bounding_box[1], [line]])
+        for _, row in rows:
+            text = " ".join(line.text.strip() for line in sorted(row, key=lambda line: line.bounding_box[0]))
+            if any(re.fullmatch(pattern, text, re.I) for pattern in patterns):
+                continue
+            # A running page number is not an index entry.
+            if re.fullmatch(r"[ivxlcdm]+|\d+", text, re.I):
+                continue
+            match = re.fullmatch(r"(.+?)(?:\s+|\.+\s*)([ivxlcdm]+|\d+)", text, re.I)
+            if match:
+                title = " ".join([*pending, match[1]])
+                title = re.sub(r"\s*(?:\.\s*)+$", "", title).strip()
+                entries.append((title, match[2]))
+                pending = []
+            else:
+                pending.append(text)
+    return entries
+
+
+def section_titles(document: Document, section: dict, number: int) -> list[str]:
+    """Find visible section titles even if the PDF has no corresponding bookmarks."""
+
+    if section["id"] == "appendices":
+        lines = [line.text.strip() for block in document.pages[number - 1].text_blocks for line in block.lines]
+        for i, text in enumerate(lines):
+            match = re.fullmatch(r"(?:apéndice|anexo)\s+([A-Z])", text, re.I)
+            if match:
+                names = [entry.title for entry in document.outline if entry.page_number == number
+                         and not re.fullmatch(r"(?:apéndice|anexo)\s+[A-Z]", entry.title, re.I)]
+                if not names and i + 1 < len(lines):
+                    names = [lines[i + 1]]
+                if names:
+                    return [f"{match[1]}. {names[0]}"]
+    titles = [entry.title for entry in document.outline if entry.page_number == number
+              and any(re.fullmatch(pattern, entry.title, re.I) for pattern in section["patterns"])]
+    if titles:
+        return titles
+    titles = [line.text.strip() for block in document.pages[number - 1].text_blocks for line in block.lines
+              if any(re.fullmatch(pattern, line.text.strip(), re.I) for pattern in section["patterns"])]
+    if not titles and section.get("match_by_required_text"):
+        # A deliberately untitled approval page still has a conventional index name.
+        titles = [pattern.strip("^$") for pattern in section["patterns"]
+                  if not re.search(r"[\\()\[\]|?*+{}]", pattern.strip("^$"))]
+    return list(dict.fromkeys(titles))
+
+
+def verify_indexes(document: Document, ranges: dict, structure: dict) -> VerificationResult:
+    """Check enabled section references without mistaking prose for captions."""
+
+    violations, uncertainties = [], []
     sections = structure["presentation_sections"] + structure["final_sections"]
-    contents_rule = next((section.get("page_references") for section in sections
-                          if section["id"] == "table_of_contents"), None)
-    for start, end in ranges.get("table_of_contents", []) if contents_rule else []:
-        rule = contents_rule
-        index_text = " ".join(page_text(page) for page in document.pages if start <= page.number <= end).casefold()
+    contents = next((s for s in sections if s["id"] == "table_of_contents"), {})
+    for start, end in ranges.get("table_of_contents", []) if contents.get("page_references") else []:
+        rule = contents["page_references"]
+        entries = index_entries(document, start, end, contents["patterns"])
         if rule.get("include_title_page"):
-            title_page = structure["title_page"]["physical_page"]
-            if structure["title_page"].get("allow_preceding_blank_page") and document.pages[title_page - 1].is_blank:
-                title_page += 1
-            number = label(title_page)
-            if number is None:
-                uncertainties.append(Violation(start, "document_structure", "Title-page label unavailable for contents checks"))
-            elif not any(re.search(pattern + r"[\s.]*" + re.escape(number.casefold()) + r"\b", index_text, re.I)
-                         for pattern in rule["title_entry_patterns"]):
-                violations.append(Violation(start, "document_structure", f"Contents must include the title page with logical page {number}"))
+            if not any(any(re.fullmatch(pattern, title, re.I) for pattern in rule["title_entry_patterns"])
+                       and label.casefold() == "i" for title, label in entries):
+                violations.append(Violation(start, "document_structure", "Contents must include the title page with logical page i"))
         for section in sections:
             if section["id"] == "table_of_contents":
                 continue
-            pages = find_section_pages(document, section["patterns"], 1, len(document.pages))
+            pages = [n for n, _ in ranges.get(section["id"], [])]
+            if not pages:
+                pages = find_section_pages(document, section["patterns"], 1, len(document.pages))
             if not pages:
                 continue
-            titles = [entry.title for entry in document.outline if entry.page_number == pages[0]
-                      and any(re.fullmatch(pattern, entry.title, re.I) for pattern in section["patterns"])]
-            if not titles:
-                uncertainties.append(Violation(start, "document_structure", f"No stable title found for index entry {section['id']}"))
-                continue
-            title = titles[0].casefold()
-            number = label(pages[0])
-            if number is None:
-                uncertainties.append(Violation(start, "document_structure", "PDF page labels unavailable for checking index page references"))
-                break
-            if not re.search(re.escape(title) + r"[\s.]*" + re.escape(number.casefold()) + r"\b", index_text):
-                violations.append(Violation(start, "document_structure", f"Contents must list {titles[0]!r} with page {number}"))
+            for page_number in pages:
+                titles = section_titles(document, section, page_number)
+                number = logical_page_label(document, page_number, structure)
+                if not titles or number is None:
+                    uncertainties.append(Violation(start, "document_structure", f"Cannot identify title or page label for index entry {section['id']}"))
+                    continue
+                for title in titles:
+                    if not any(re.sub(r"\s+", "", title).casefold() == re.sub(r"\s+", "", entry).casefold()
+                               and number.casefold() == label.casefold() for entry, label in entries):
+                        violations.append(Violation(start, "document_structure", f"Contents must list {title!r} with page {number}"))
+
+    caption_document = document_before_appendices(document, structure)
     for section in structure["presentation_sections"]:
-        if not section.get("page_references") or section["id"] not in ranges or not section["id"].startswith("list_of_"):
+        if not section.get("page_references") or not section["id"].startswith("list_of_"):
             continue
         patterns = section.get("evidence", {}).get("line_patterns", [])
-        for start, end in ranges[section["id"]]:
-            index_text = " ".join(page_text(page) for page in document.pages if start <= page.number <= end)
-            for page in document.pages:
+        for start, end in ranges.get(section["id"], []):
+            entries = index_entries(document, start, end, section["patterns"])
+            seen = set()
+            for page in caption_document.pages:
                 if page.number <= end:
                     continue
                 for block in page.text_blocks:
                     for line in block.lines:
-                        if not any(re.search(pattern, line.text, re.I) for pattern in patterns):
+                        details = caption_details(line.text)
+                        if not details or not any(re.search(pattern, line.text, re.I) for pattern in patterns):
                             continue
-                        number = label(page.number)
-                        match = re.match(r"\s*(\S+\s+[A-Z0-9IVX]+)\b", line.text, re.I)
-                        if match and number is not None and not re.search(re.escape(match[1]) + r"\b.*?\b" + re.escape(number) + r"\b", index_text, re.I):
-                            violations.append(Violation(start, "document_structure", f"List must reference {match[1]!r} on page {number}"))
-                        elif number is None:
-                            uncertainties.append(Violation(start, "document_structure", "PDF page labels unavailable for list page references"))
+                        kind, identifier, _ = details
+                        identity = (kind.casefold(), identifier.casefold())
+                        if identity in seen:
+                            continue
+                        seen.add(identity)
+                        number = logical_page_label(document, page.number, structure)
+                        if number is None:
+                            uncertainties.append(Violation(start, "document_structure", f"Cannot identify page label for {kind} {identifier}"))
+                            continue
+                        found = False
+                        for title, label in entries:
+                            match = re.match(r"([A-Z0-9]+(?:\.\d+)*)(?:\.)?(?:\s|$)", title, re.I)
+                            if match and match[1].casefold() == identifier.casefold() and label.casefold() == number.casefold():
+                                found = True
+                                break
+                        if not found:
+                            violations.append(Violation(start, "document_structure", f"List must reference {kind} {identifier} on page {number}"))
     return VerificationResult(violations, uncertainties)

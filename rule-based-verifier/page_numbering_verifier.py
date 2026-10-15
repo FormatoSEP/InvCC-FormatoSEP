@@ -232,7 +232,7 @@ def verify_preliminary_position(
         )
 
     minimum = float(rule["minimum_bottom_distance"])
-    if bottom_distance < minimum:
+    if round(bottom_distance, 2) < minimum:
         violations.append(
             Violation(
                 page.number,
@@ -275,7 +275,7 @@ def verify_main_position(
         )
 
     minimum_top = float(rule["minimum_top_distance"])
-    if top_distance < minimum_top:
+    if round(top_distance, 2) < minimum_top:
         violations.append(
             Violation(
                 page.number,
@@ -289,7 +289,7 @@ def verify_main_position(
         )
 
     minimum_right = float(rule["minimum_right_distance"])
-    if right_distance < minimum_right:
+    if round(right_distance, 2) < minimum_right:
         violations.append(
             Violation(
                 page.number,

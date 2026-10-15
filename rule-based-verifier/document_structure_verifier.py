@@ -177,6 +177,27 @@ def verify_ordered_sections(
             )
 
 
+def document_before_appendices(document: Document, rule: dict[str, Any]) -> Document:
+    """Keep the thesis through its final sections, excluding appendix content."""
+
+    pages = [number for section in rule["final_sections"] if section["id"] == "appendices"
+             for number in find_section_pages(document, section["patterns"], 1, len(document.pages))]
+    if not pages:
+        return document
+    return Document([page for page in document.pages if page.number < min(pages)],
+                    document.outline, document.page_labels)
+
+
+def caption_details(text: str) -> tuple[str, str, str] | None:
+    """Recognize an initial caption, preserving composite IDs and excluding prose."""
+
+    match = re.match(
+        r"^\s*(cuadro|tabla|figura|ilustración)\s+"
+        r"([A-Z0-9]+(?:\.\d+)*)\s*[:.]\s+(.+)$", text, re.I,
+    )
+    return match.groups() if match else None
+
+
 def detect_conditional_content(
     document: Document,
     sections: list[dict[str, Any]],
@@ -201,6 +222,9 @@ def detect_conditional_content(
             for block in page.text_blocks
             for line in block.lines
             for pattern in line_patterns
+            if not section["id"].startswith("list_of_")
+            or section["id"] == "list_of_abbreviations"
+            or caption_details(line.text) is not None
         )
         has_matching_text = any(
             pattern.search(page_text(page))
@@ -340,7 +364,7 @@ def verify_thesis_structure(
     presentation_start = title_page_number + int(title_page_is_valid)
     presentation_end = main_content_start_page - 1
     content_evidence = detect_conditional_content(
-        document,
+        document_before_appendices(document, rule),
         rule["presentation_sections"],
         main_content_start_page,
     )

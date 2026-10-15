@@ -8,6 +8,7 @@ from document_structure_verifier import (
     verify_thesis_structure,
     verify_structure_properties,
     section_ranges,
+    document_before_appendices,
 )
 from line_spacing_verifier import verify_line_spacing, verify_document_spacing
 from typography_verifier import verify_typography
@@ -52,34 +53,7 @@ def verify_document(
         violations.extend(result.violations)
         uncertainties.extend(result.uncertainties)
 
-    format_document = document
-    if structure_rule is not None and structure_rule.get("final_sections_format") != "same_as_body":
-        appendices_rule = next(
-            (
-                section
-                for section in structure_rule["final_sections"]
-                if section["id"] == "appendices"
-            ),
-            None,
-        )
-        if appendices_rule is not None:
-            appendices_pages = find_section_pages(
-                document,
-                appendices_rule["patterns"],
-                1,
-                len(document.pages),
-            )
-            if appendices_pages:
-                # Check structure on the full PDF, but stop format checks
-                # at the first appendix, including its opening page.
-                format_document = Document(
-                    pages=[
-                        page for page in document.pages
-                        if page.number < appendices_pages[0]
-                    ],
-                    outline=document.outline,
-                    page_labels=document.page_labels,
-                )
+    format_document = document_before_appendices(document, structure_rule) if structure_rule else document
 
     page_size_rule = rules.get("page_size")
     if page_size_rule is not None:

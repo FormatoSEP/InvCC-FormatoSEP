@@ -37,7 +37,9 @@ def find_page_label_candidates(document: Document) -> list[int]:
     labels = sorted(document.page_labels, key=lambda label: label.start_page)
 
     for previous, current in zip(labels, labels[1:]):
-        changes_from_roman = previous.style in {"r", "R"}
+        changes_from_roman = previous.style in {"r", "R"} or (
+            not previous.style and bool(re.fullmatch(r"[ivxlcdm]+", previous.prefix, re.I))
+        )
         restarts_in_arabic = (
             current.style == "D" and current.first_page_number == 1
         )

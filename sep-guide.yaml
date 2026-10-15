@@ -91,7 +91,7 @@ document_structure:
       page_references: true
     spanish_abstract:
       maximum_pages: 1
-      required_heading: ^resumen$
+      required_heading: '^resumen$'
     other_language_abstract:
       maximum_pages: 1
     table_of_contents:
@@ -107,11 +107,15 @@ document_structure:
       outline_level: 1
       header_region_cm: 2.5
       minimum_prose_width_ratio: 0.35
-  final_sections_format: same_as_body
 
 line_spacing:
   scope: whole_document
   consistent: true
+  single_spacing_tolerance: 0.25
+  excluded_font_patterns:
+    - '(?i)courier|mono|cmtt|lmtt|consolas|sourcecodepro|inconsolata'
+  excluded_line_patterns:
+    - '(?i)^(?:cuadro|tabla|figura|ilustración|listado|algoritmo|código)\s+[A-Z0-9]+(?:\.\d+)*\s*[:.]'
   abstract_allowed_factors:
     - 1.0
     - 1.5

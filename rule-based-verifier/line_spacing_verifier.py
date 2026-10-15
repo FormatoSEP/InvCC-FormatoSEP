@@ -1,6 +1,7 @@
 """Measure body-text line spacing from extracted PDF baselines."""
 
 import statistics
+import re
 from typing import Any
 
 from models import Document, Page, TextBlock, TextLine, VerificationResult, Violation
@@ -193,7 +194,12 @@ def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> Ver
     for page in document.pages:
         if page.number in excluded_pages:
             continue
-        lines = body_text_lines(page)
+        lines = [line for line in body_text_lines(page)
+                 if not any(re.search(pattern, font)
+                            for pattern in rule.get("excluded_font_patterns", [])
+                            for font in line.font_names)
+                 and not any(re.search(pattern, line.text)
+                             for pattern in rule.get("excluded_line_patterns", []))]
         if not lines:
             continue
         # Measure prose only; headings, table rows and signature lines do not
@@ -205,7 +211,9 @@ def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> Ver
         for group in groups:
             pair_count += len(group)
             factor = statistics.median(group)
-            if not is_allowed_spacing(factor, allowed, rule["tolerance"]):
+            is_single = (1.0 in allowed and abs(factor - 1.0)
+                         <= rule.get("single_spacing_tolerance", rule["tolerance"]))
+            if not is_single and not is_allowed_spacing(factor, allowed, rule["tolerance"]):
                 violations.append(Violation(page.number, "line_spacing", f"Measured line-spacing factor {factor:.2f}; allowed factors are {allowed}"))
             elif page.number not in abstract_pages:
                 factors.append(min(allowed, key=lambda value: abs(value - factor)))

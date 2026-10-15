@@ -7,6 +7,19 @@ import pymupdf
 from models import Document, OutlineEntry, Page, PageLabel, TextBlock, TextLine
 
 
+def decode_label_prefix(prefix: str) -> str:
+    """Decode PDF hexadecimal UTF-16 page labels returned by PyMuPDF."""
+
+    if prefix.startswith("<") and prefix.endswith(">"):
+        try:
+            data = bytes.fromhex(prefix[1:-1])
+            if data.startswith((b"\xfe\xff", b"\xff\xfe")):
+                return data.decode("utf-16")
+        except (ValueError, UnicodeDecodeError):
+            pass
+    return prefix
+
+
 def extract_text_blocks(pdf_page: pymupdf.Page) -> list[TextBlock]:
     """Convert one PyMuPDF page into text blocks and text lines."""
 
@@ -79,7 +92,7 @@ def extract_document(pdf_path: str | Path) -> Document:
                 start_page=item["startpage"] + 1,
                 style=item.get("style", ""),
                 first_page_number=item.get("firstpagenum", 1),
-                prefix=item.get("prefix", ""),
+                prefix=decode_label_prefix(item.get("prefix", "")),
             )
             for item in pdf.get_page_labels()
         ]
