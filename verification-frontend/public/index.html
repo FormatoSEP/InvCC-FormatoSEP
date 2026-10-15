@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FormatoSEP · Revisión de tesis</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="fv-page">
+  <main class="fv-app" data-formatosep-app data-api-base="/api">
+    <header class="fv-header">
+      <a class="fv-brand" href="./" aria-label="FormatoSEP, inicio"><span class="fv-mark" aria-hidden="true">F</span> FormatoSEP</a>
+      <span class="fv-eyebrow">REVISIÓN DE DOCUMENTOS</span>
+    </header>
+    <section class="fv-intro">
+      <p class="fv-kicker">TESIS Y TRABAJOS FINALES</p>
+      <h1>Revisa el formato<br>de tu documento.</h1>
+      <p>Sube un PDF y selecciona las reglas que deseas evaluar. Los resultados aparecerán aquí.</p>
+    </section>
+    <form class="fv-card" data-form novalidate>
+      <fieldset data-fields>
+        <legend class="fv-sr-only">Verificación de un documento</legend>
+        <div class="fv-section-label"><span>01</span><h2>Documento PDF</h2></div>
+        <label class="fv-dropzone" data-dropzone>
+          <span class="fv-file-icon" aria-hidden="true">↑</span>
+          <strong>Arrastra tu PDF aquí</strong>
+          <span>o <span class="fv-link">selecciona un archivo</span></span>
+          <input data-file type="file" name="file" accept=".pdf,application/pdf" aria-label="Seleccionar documento PDF">
+        </label>
+        <div class="fv-file-row" data-file-row hidden><span data-file-name></span><button type="button" class="fv-text-button" data-remove>Quitar</button></div>
+        <p class="fv-hint" data-size-hint>Consultando el tamaño máximo permitido…</p>
+        <div class="fv-section-label"><span>02</span><h2>Reglas de evaluación</h2></div>
+        <label class="fv-sr-only" for="fv-ruleset">Conjunto de reglas</label>
+        <select id="fv-ruleset" name="ruleset" data-ruleset disabled><option value="">Cargando reglas…</option></select>
+        <div class="fv-section-label"><span>03</span><h2>Confirma que eres una persona</h2></div>
+        <div data-captcha></div>
+        <p class="fv-message" data-message role="status" aria-live="polite">Conectando con el servicio…</p>
+        <button class="fv-submit" type="submit" data-submit disabled>Verificar documento <span aria-hidden="true">→</span></button>
+        <button class="fv-text-button" type="button" data-retry hidden>Reintentar conexión</button>
+      </fieldset>
+    </form>
+    <section class="fv-results" data-results aria-live="polite" tabindex="-1" hidden></section>
+    <footer class="fv-footer">FormatoSEP · Revisión automática de requisitos de formato</footer>
+  </main>
+</body>
+</html>

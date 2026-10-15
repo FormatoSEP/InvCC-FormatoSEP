@@ -1,0 +1,56 @@
+= FormatoSEP frontend
+
+Plain HTML, CSS, and JavaScript. The local server serves static files and proxies
+requests to the independent Flask API. It contains no verification algorithms.
+
+== Local development
+
+First start link:../verification-service/README.adoc[the backend]. From this directory:
+
+[source,shell]
+----
+cp .env.example .env
+----
+
+Set `VERIFICATION_API_TOKEN` to the same random value as the backend. Then:
+
+[source,shell]
+----
+set -a; source .env; set +a
+python3 dev_server.py
+----
+
+Open `http://localhost:8080`. Upload or drop a PDF, select the rules, complete
+Turnstile, and submit. This requires internet access for Turnstile, even locally.
+The official development keys exercise the full provider-validation flow without
+requiring a Cloudflare account. They do not protect production submissions.
+
+Change `FRONTEND_HOST`, `FRONTEND_PORT`, or `API_BASE_URL` in `.env` as needed.
+Keep `MAX_FILE_SIZE_MB` equal to the backend's value. The browser receives the
+actual file limit and available rulesets from the API. Add new profiles as YAML
+files in the repository root and restart the backend.
+
+Results show the overall decision, failed checks, uncertainties and observations.
+The verifier does not enumerate successful internal checks: green categories mean
+“no findings reported”, not an independent certification of every requirement.
+
+Run the local proxy tests with `python3 -m unittest discover -s tests -v`.
+
+== Drupal integration
+
+Host `public/styles.css` and `public/app.js` through the site theme and place the
+`<main data-formatosep-app>` markup from `public/index.html` in a page or block.
+Styles and selectors are scoped. `window.FormatoSEP.mount(element)` initializes
+markup inserted later. No Drupal installation or module is included.
+
+Set `data-api-base` to a same-origin server-side proxy path, for example
+`/formatosep-api`. Map its `/config` and `/verify` endpoints to the private API;
+the proxy adds the bearer credential and forwards multipart data unchanged.
+Browsers never need to reach the private IP. Do not put the API credential in
+HTML, JavaScript, or public configuration. The API always validates CAPTCHA,
+including requests made directly to it.
+
+Use the site's production web server for static assets and proxying, with HTTPS,
+request limits, timeouts, rate limiting, and the site's Origin/CSRF policy.
+`dev_server.py` is for localhost development only. Use real Turnstile keys
+restricted to the public site hostname and allow its script/frame in the site's CSP.

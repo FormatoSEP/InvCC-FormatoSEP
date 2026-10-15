@@ -1,7 +1,7 @@
 = Verification service
 
-Receives one PDF per request and returns the verifier report as JSON,
-with the same structure as its YAML output.
+Private Flask API. Receives one PDF per request and returns the verifier report
+as JSON, with the same structure as its YAML output.
 
 == Run
 
@@ -12,23 +12,48 @@ From this directory:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-flask --app app run --port 5001
+cp .env.example .env
 ----
 
-== Verify a PDF
+Edit `.env`: replace `VERIFICATION_API_TOKEN` with a random value of at least
+32 characters (generate one with `openssl rand -hex 32`). Keep it server-side.
+The supplied Turnstile keys are official development test keys.
 
 [source,shell]
 ----
-curl http://localhost:5001/verify \
-  -F 'ruleset=sep-guide' \
-  -F 'file=@../rule-based-verifier/Alecci-Formato-Corregido.pdf'
+set -a; source .env; set +a
+flask --app app run
 ----
 
-`ruleset` selects a YAML filename from the repository root, without its extension
-(for example, `sep-guide` or `sep-regulation`). It can also be a query parameter.
-Uploads are temporary. The request limit is 25 MiB.
+The default address is `http://127.0.0.1:8000`; change `FLASK_RUN_HOST` and
+`FLASK_RUN_PORT` in `.env`. Set `MAX_FILE_SIZE_MB` to change the PDF size limit.
+Start the independent frontend using link:../verification-frontend/README.adoc[its instructions].
 
-The response contains `schema_version`, `summary`, and a `documents` list with
-one result: its `decision`, `violations`, and `uncertainties`.
-Verification results return HTTP 200, including `FAIL` and `UNCERTAIN`.
-Invalid requests return a JSON error with HTTP 400, or 413 for oversized uploads.
+== API and tests
+
+Every request requires `Authorization: Bearer <VERIFICATION_API_TOKEN>`.
+`GET /config` returns public widget settings and available profiles.
+`POST /verify` accepts multipart fields `file`, `ruleset`, and `captcha_token`.
+Flask validates Turnstile with Cloudflare before opening the PDF. Uploads are
+temporary. Verification results return HTTP 200; invalid inputs return 400,
+unauthorized callers 401, oversized uploads 413, and unavailable CAPTCHA 503.
+
+[source,shell]
+----
+python -m unittest discover -s tests -v
+----
+
+== Production
+
+Use real Turnstile site/secret keys, `APP_ENV=production`, and the public Drupal
+hostnames in `TURNSTILE_HOSTNAMES`. Test keys are rejected in production.
+Keep the API on a private interface behind a firewall. Start it with Gunicorn,
+not Flask's development server (replace the example IP/port with your values):
+
+[source,shell]
+----
+gunicorn --bind 10.0.0.12:8000 --workers 2 --timeout 120 app:app
+----
+
+The Drupal-side proxy holds the API credential and forwards CAPTCHA tokens.
+Neither the API credential nor the Turnstile secret belongs in browser code.
