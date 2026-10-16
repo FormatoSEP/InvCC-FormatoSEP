@@ -11,7 +11,7 @@ import yaml
 
 from assets import write_synthetic_png
 from compiler import compile_thesis
-from ground_truth import row_from_metadata, write_csv as write_ground_truth_csv
+from ground_truth import record_from_metadata, write_yaml as write_ground_truth_yaml
 from latex_renderer import render_thesis
 from mutations import GENERATION_CASES
 from specification import generate_spec
@@ -54,8 +54,8 @@ def generate_corpus(
     if not isinstance(rules, dict):
         raise ValueError("The YAML file must contain a mapping of rules")
     prepare_output_directory(output_dir)
-    ground_truth_path = output_dir / "ground_truth.csv"
-    ground_truth_rows: list[dict] = []
+    ground_truth_path = output_dir / "ground_truth.yaml"
+    ground_truth_records: list[dict] = []
     failures: list[str] = []
 
     for position, mutation_id in enumerate(cases, 1):
@@ -76,9 +76,10 @@ def generate_corpus(
                 render_thesis(template, spec), encoding="utf-8"
             )
             success, log = compile_thesis(document_dir, output_pdf)
+            if success:
+                ground_truth_records.append(record_from_metadata(spec, document_dir / ".build"))
 
         if success:
-            ground_truth_rows.append(row_from_metadata(spec))
             print(f"[{position}/{total}] {spec['id']}: OK", flush=True)
         else:
             failures.append(spec["id"])
@@ -89,7 +90,7 @@ def generate_corpus(
                 flush=True,
             )
 
-    write_ground_truth_csv(ground_truth_path, ground_truth_rows)
+    write_ground_truth_yaml(ground_truth_path, ground_truth_records)
     if failures:
         print(
             "Corpus generation was not fully successful. Failed IDs: "

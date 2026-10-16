@@ -382,6 +382,7 @@ def render_bibliography() -> str:
     return "\n".join(
         (
             r"\clearpage",
+            r"\syntheticappendixfalse",
             r"\phantomsection",
             r"\addcontentsline{toc}{chapter}{Bibliografía}",
             r"\begingroup",
@@ -402,6 +403,7 @@ def render_appendices() -> str:
     return "\n".join(
         (
             r"\clearpage",
+            r"\syntheticappendixtrue",
             r"\normalsize",
             r"\appendix",
             r"\chapter{Material complementario}",

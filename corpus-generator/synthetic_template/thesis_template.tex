@@ -7,6 +7,11 @@
 \usepackage[spanish,es-lcroman]{babel}
 \usepackage{mathpazo}
 \usepackage{setspace}
+\usepackage{zref-abspage}
+\usepackage{zref-user}
+\makeatletter
+\zref@addprop{main}{abspage}
+\makeatother
 \usepackage[
   @@PAPER_SIZE@@,
   left=@@MARGIN_INNER_CM@@cm,
@@ -31,9 +36,13 @@
 \setlength{\emergencystretch}{2em}
 \raggedbottom
 
+\newcounter{syntheticparagraph}
 \newenvironment{syntheticparagraph}
-  {\par@@LINE_SPACING@@}
-  {\par}
+  {\par@@LINE_SPACING@@%
+   \stepcounter{syntheticparagraph}%
+   \edef\syntheticparagraphid{\arabic{syntheticparagraph}}%
+   \leavevmode\zlabel{gt:prose:\syntheticparagraphid:start}\ignorespaces}
+  {\unskip\zlabel{gt:prose:\syntheticparagraphid:end}\par}
 
 \titleformat{\chapter}[display]
   {\normalfont\LARGE\bfseries\centering}
@@ -47,9 +56,27 @@
 \newif\ifsyntheticmaincontent
 \newif\ifsyntheticshowtitlepage
 \newif\ifsynthetictitlepage
+\newif\ifsyntheticappendix
 \syntheticmaincontentfalse
 \synthetictitlepagefalse
+\syntheticappendixfalse
 @@TITLE_PAGE_VISIBILITY@@
+
+% This trace uses physical shipouts, independently of printed page numbers.
+\newcount\syntheticphysicalpage
+\newwrite\synthetictrace
+\AtBeginDocument{\immediate\openout\synthetictrace=\jobname.gt}
+\AddToHook{shipout/before}{%
+  \global\advance\syntheticphysicalpage by 1
+  \immediate\write\synthetictrace{%
+    \the\syntheticphysicalpage|%
+    \ifsynthetictitlepage title\else
+      \ifsyntheticappendix appendix\else
+        \ifsyntheticmaincontent main\else preliminary\fi
+      \fi
+    \fi}%
+}
+\AddToHook{enddocument/afterlastpage}{\immediate\closeout\synthetictrace}
 
 \newcommand{\SyntheticPreliminaryPageNumber}{%
 @@PRELIMINARY_PAGE_NUMBER_PLACEMENT@@

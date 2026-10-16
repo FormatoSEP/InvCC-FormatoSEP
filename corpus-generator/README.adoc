@@ -4,7 +4,7 @@ Generates reproducible theses: one valid document and one per implemented error,
 
 == Setup
 
-Requires Python 3 and LaTeX with `latexmk` and `pdflatex`. Run from this directory:
+Requires Python 3 and LaTeX with `latexmk`, `pdflatex`, and `zref`. Run from this directory:
 
 [source,shell]
 ----
@@ -21,6 +21,11 @@ python3 main.py
 python3 main.py --repeat 2
 ----
 
-Each run replaces `output/corpus/` with PDFs and `ground_truth.csv`, including textual and numeric error IDs.
+Each run replaces `output/corpus/` with PDFs and `ground_truth.yaml`.
+Errors contain `id` and `scope`. Page-scoped errors include `pages`: physical PDF
+pages starting at 1, recorded during compilation. Document-scoped errors omit
+`pages`; valid documents have `errors: []`. Appendix pages are excluded.
+Page annotations identify where a mutation was applied, not a guarantee that its
+effect is observable on every listed page.
 
 Uses link:../sep-regulation.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].
