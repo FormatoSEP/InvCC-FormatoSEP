@@ -27,3 +27,12 @@ A single PDF without an output path prints its result. Folder verification defau
 Reports use `.out.yaml` and are ignored by Git.
 
 See the link:../docs/verification-output-contract.md[output contract] for decisions, evidence, and noncompliance IDs.
+
+== Tests
+
+From this directory, using the same environment:
+
+[source,shell]
+----
+python -m unittest discover -s tests -v
+----

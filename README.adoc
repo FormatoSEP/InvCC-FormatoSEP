@@ -16,6 +16,17 @@ Research comparing rule-based and learning-based verification of University of C
 * link:errors.yaml[errors.yaml]: noncompliance codes and numeric IDs.
 * link:docs/verification-output-contract.md[Output contract]: verifier report format.
 
+== Tests
+
+With PyYAML installed, run shared catalog tests from the repository root:
+
+[source,shell]
+----
+python -m unittest discover -s shared/tests -v
+----
+
+Each subproject's README provides its own test command.
+
 == Literature review
 
 * https://docs.google.com/spreadsheets/d/1XZqCQTOZU-ExGWo6d6meIwGrrakKiRfY13OE19MfJDg/edit?usp=sharing[Bibliography worksheet]
