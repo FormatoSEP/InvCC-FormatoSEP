@@ -399,16 +399,16 @@ def verify_margins(
     if layout.mode not in allowed_modes:
         messages = {
             "right_only": (
-                "The larger horizontal margin appears only on the right; "
-                "a right inner margin must alternate with the left"
+                "El margen horizontal mayor aparece solo a la derecha; "
+                "un margen interno derecho debe alternarse con el izquierdo"
             ),
             "inconsistent": (
-                "Asymmetric horizontal margins do not alternate consistently "
-                "between pages"
+                "Los márgenes horizontales asimétricos no se alternan de forma "
+                "consistente entre páginas"
             ),
             "undetermined": (
-                "The horizontal margin layout could not be determined because "
-                "there is not enough body text"
+                "No se pudo determinar la disposición de los márgenes horizontales "
+                "porque no hay suficiente texto corrido"
             ),
         }
         findings = uncertainties if layout.mode == "undetermined" else violations
@@ -419,7 +419,7 @@ def verify_margins(
             Violation(
                 None,
                 "margin",
-                "Vertical maximum margins could not be verified because body structure or sufficient body text is unavailable",
+                "No se pudieron verificar los márgenes verticales máximos porque no se conoce la estructura del cuerpo o no hay suficiente texto corrido",
             )
         )
 
@@ -439,8 +439,8 @@ def verify_margins(
                         None,
                         "margin",
                         (
-                            f"Body {side} margin is at least "
-                            f"{observed:.2f} cm; maximum is {maximum:.2f} cm"
+                            f"El margen {'superior' if side == 'top' else 'inferior'} del texto corrido es de al menos "
+                            f"{observed:.2f} cm; el máximo es {maximum:.2f} cm"
                         ),
                         violation_id=f"margin.{side}.too_large",
                     )
@@ -470,8 +470,9 @@ def verify_margins(
                         page.number,
                         "margin",
                         (
-                            f"{side.capitalize()} {role} margin is "
-                            f"{actual:.2f} cm; minimum is {minimum:.2f} cm"
+                            f"El margen {'izquierdo' if side == 'left' else 'derecho'} "
+                            f"({'interno' if role == 'inner' else 'externo'}) es de "
+                            f"{actual:.2f} cm; el mínimo es {minimum:.2f} cm"
                         ),
                         violation_id=f"margin.{role}.too_small",
                     )
@@ -487,8 +488,8 @@ def verify_margins(
                         page.number,
                         "margin",
                         (
-                            f"{side.capitalize()} margin is {actual:.2f} cm; "
-                            f"minimum is {minimum:.2f} cm"
+                            f"El margen {'superior' if side == 'top' else 'inferior'} es de {actual:.2f} cm; "
+                            f"el mínimo es {minimum:.2f} cm"
                         ),
                         violation_id=f"margin.{side}.too_small",
                     )
@@ -517,8 +518,9 @@ def verify_margins(
                         page.number,
                         "margin",
                         (
-                            f"Body {side} {role} margin is {actual:.2f} cm; "
-                            f"maximum is {maximum:.2f} cm"
+                            f"El margen {'izquierdo' if side == 'left' else 'derecho'} "
+                            f"({'interno' if role == 'inner' else 'externo'}) del texto corrido es de {actual:.2f} cm; "
+                            f"el máximo es {maximum:.2f} cm"
                         ),
                         violation_id=f"margin.{role}.too_large",
                     )

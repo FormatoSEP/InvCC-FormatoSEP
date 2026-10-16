@@ -31,6 +31,8 @@ actual file limit and available rulesets from the API. Add new profiles as YAML
 files in the repository root and restart the backend.
 
 Results show the overall decision, failed checks, uncertainties and observations.
+Diagnoses appear in a sortable table with physical and logical pages; click a
+column heading to alternate between ascending and descending order.
 The verifier does not enumerate successful internal checks: green categories mean
 “no findings reported”, not an independent certification of every requirement.
 

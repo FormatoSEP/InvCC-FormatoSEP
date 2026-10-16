@@ -28,6 +28,95 @@
     return node;
   }
 
+  function logicalOrder(label) {
+    if (label === null) return null;
+    if (/^\d+$/.test(label)) return [1, Number(label)];
+    if (label && /^(?=[mdclxvi]+$)m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(label)) {
+      const values = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+      const digits = [...label.toLowerCase()].map((digit) => values[digit]);
+      return [0, digits.reduce((total, value, index) => total + (value < (digits[index + 1] || 0) ? -value : value), 0)];
+    }
+    return [2, label];
+  }
+
+  function findingsTable(result, categories) {
+    const rows = [];
+    for (const [findings, uncertain] of [[result.violations, false], [result.uncertainties, true]]) {
+      for (const finding of findings) {
+        for (const evidence of finding.evidence || []) {
+          rows.push({ diagnostic: rows.length + 1, page: evidence.page,
+            logical: evidence.logical_page ?? null,
+            category: categories.get(finding.rule) || finding.rule,
+            code: finding.violation_id ?? null, status: uncertain ? "No concluyente" : "Incumplimiento",
+            description: evidence.description, uncertain });
+        }
+      }
+    }
+    const wrapper = element("div", "fv-table-scroll");
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute("role", "region");
+    wrapper.setAttribute("aria-label", "Diagnósticos del documento; tabla con desplazamiento horizontal");
+    const table = element("table", "fv-diagnostics");
+    table.append(element("caption", "fv-sr-only", "Diagnósticos. Activa el encabezado de una columna para cambiar el orden."));
+    const head = element("thead", ""), header = element("tr", ""), body = element("tbody", "");
+    const columns = [["diagnostic", "# diagnóstico"], ["page", "# pág. física"], ["logical", "# pág. lógica"],
+      ["category", "Categoría"], ["code", "Código del error"], ["status", "Estado"], ["description", "Descripción"]];
+    const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+    let sortKey = "diagnostic", direction = 1;
+    const headings = [];
+
+    function draw() {
+      const sorted = [...rows].sort((first, second) => {
+        const a = first[sortKey], b = second[sortKey];
+        // Missing values and document-wide findings stay last in either direction.
+        if (a === null && b !== null) return 1;
+        if (b === null && a !== null) return -1;
+        let comparison = 0;
+        if (a !== null && b !== null) {
+          if (sortKey === "logical") {
+            const left = logicalOrder(a), right = logicalOrder(b);
+            comparison = left[0] - right[0] || (left[0] < 2
+              ? left[1] - right[1] : collator.compare(left[1], right[1]));
+          } else {
+            comparison = typeof a === "number" ? a - b : collator.compare(a, b);
+          }
+        }
+        return comparison * direction || first.diagnostic - second.diagnostic;
+      });
+      body.replaceChildren();
+      for (const row of sorted) {
+        const tr = element("tr", row.uncertain ? "fv-row-uncertain" : "fv-row-fail");
+        for (const [key] of columns) {
+          const value = row[key] ?? (key === "page" ? "Documento" : "—");
+          const td = element("td", `fv-cell-${key}`);
+          if (key === "status") {
+            td.append(element("span", `fv-badge ${row.uncertain ? "fv-uncertain" : "fv-fail"}`,
+              value));
+          } else td.append(document.createTextNode(String(value)));
+          tr.append(td);
+        }
+        body.append(tr);
+      }
+      headings.forEach(({ key, th, arrow }) => {
+        th.setAttribute("aria-sort", key === sortKey ? (direction === 1 ? "ascending" : "descending") : "none");
+        arrow.textContent = key === sortKey ? (direction === 1 ? " ↑" : " ↓") : " ↕";
+      });
+    }
+    for (const [key, label] of columns) {
+      const th = element("th", ""), button = element("button", "fv-sort", label);
+      th.scope = "col"; button.type = "button";
+      const arrow = element("span", ""); arrow.setAttribute("aria-hidden", "true");
+      button.append(arrow);
+      button.addEventListener("click", () => {
+        direction = sortKey === key ? -direction : 1;
+        sortKey = key; draw();
+      });
+      th.append(button); header.append(th); headings.push({ key, th, arrow });
+    }
+    head.append(header); table.append(head, body); wrapper.append(table); draw();
+    return wrapper;
+  }
+
   async function mount(root) {
     if (root.dataset.initialized) return;
     root.dataset.initialized = "true";
@@ -83,7 +172,7 @@
       const [style, label] = statuses[result.decision];
       header.append(element("span", `fv-badge ${style}`, label));
       results.append(header, element("p", "fv-result-file", result.file));
-      results.append(element("p", "fv-caption", "Las categorías sin hallazgos no certifican por separado cada comprobación interna. Las páginas indicadas son las páginas físicas del PDF."));
+      results.append(element("p", "fv-caption", "La página física cuenta desde 1 en el PDF. La página lógica corresponde a su etiqueta o número visible; «—» indica que no se pudo identificar. Activa un encabezado para ordenar."));
       const configured = config.rulesets.find((profile) => profile.id === select.value).categories;
       const categories = new Map(configured.map((category) => [category.id, category.label]));
       for (const finding of [...result.violations, ...result.uncertainties]) {
@@ -93,25 +182,13 @@
       for (const [id, title] of categories) {
         const failures = result.violations.filter((finding) => finding.rule === id);
         const unknown = result.uncertainties.filter((finding) => finding.rule === id);
-        const card = element("details", "fv-category");
-        card.open = failures.length > 0 || unknown.length > 0;
-        const summary = element("summary", "", title);
+        const summary = element("p", "fv-category-status", title);
         const state = failures.length ? ["fv-fail", "Incumplimientos"] : unknown.length ? ["fv-uncertain", "No concluyente"] : unavailable ? ["fv-neutral", "No evaluado"] : ["fv-pass", "Sin hallazgos"];
         summary.append(element("span", `fv-badge ${state[0]}`, state[1]));
-        card.append(summary);
-        if (!failures.length && !unknown.length) card.append(element("p", "fv-caption", unavailable ? "El análisis no se pudo completar." : "El verificador no reportó incidencias en esta categoría."));
-        for (const [findings, prefix] of [[failures, "Incumplimiento"], [unknown, "No concluyente"]]) {
-          const list = element("ul", "");
-          for (const finding of findings) {
-            for (const evidence of finding.evidence || []) {
-              const location = evidence.page === null ? "Documento" : `Página ${evidence.page}`;
-              list.append(element("li", "", `${prefix} · ${location}: ${evidence.description}`));
-            }
-          }
-          if (list.childNodes.length) card.append(list);
-        }
-        results.append(card);
+        results.append(summary);
       }
+      if (result.violations.length || result.uncertainties.length) results.append(findingsTable(result, categories));
+      else results.append(element("p", "fv-caption", "El verificador no reportó incidencias en las categorías evaluadas."));
       results.hidden = false;
       results.focus();
     }

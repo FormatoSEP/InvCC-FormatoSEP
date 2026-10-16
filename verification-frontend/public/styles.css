@@ -1,5 +1,5 @@
 .fv-page { margin: 0; background: #f3f5f7; color: #152a3a; }
-.fv-app { box-sizing: border-box; max-width: 880px; padding: 28px 28px 12px; margin: auto; font: 16px/1.6 system-ui, -apple-system, sans-serif; }
+.fv-app { box-sizing: border-box; width: 100%; max-width: 1600px; padding: 28px 40px 12px; margin: auto; font: 16px/1.6 system-ui, -apple-system, sans-serif; }
 .fv-app *, .fv-app *::before, .fv-app *::after { box-sizing: border-box; }
 .fv-app [hidden] { display: none !important; }
 .fv-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 23px; border-bottom: 1px solid #dbe1e6; }
@@ -42,11 +42,21 @@
 .fv-uncertain { background: #fff3d7; color: #805b12; }
 .fv-neutral { background: #edf1f4; color: #536675; }
 .fv-result-file { font-weight: 600; overflow-wrap: anywhere; margin: 6px 0; }
-.fv-category { border: 1px solid #dbe1e6; border-radius: 6px; padding: 16px 18px; background: white; margin: 10px 0; }
-.fv-category > summary { cursor: pointer; font-weight: 600; }
-.fv-category > summary .fv-badge { margin-left: 8px; display: inline-block; }
-.fv-category ul { padding-left: 22px; font-size: 14px; }
-.fv-category li { margin: 9px 0; overflow-wrap: anywhere; }
+.fv-category-status { font-size: 13px; margin: 8px 0; }
+.fv-category-status .fv-badge { margin-left: 8px; display: inline-block; }
+.fv-table-scroll { overflow-x: auto; margin-top: 20px; border: 1px solid #dbe1e6; border-radius: 6px; background: white; }
+.fv-table-scroll:focus-visible { outline: 3px solid #8bc7c1; outline-offset: 3px; }
+.fv-diagnostics { width: 100%; min-width: 950px; border-collapse: collapse; font-size: 13px; text-align: left; }
+.fv-diagnostics th { background: #edf3f3; vertical-align: top; }
+.fv-sort { display: block; width: 100%; border: 0; padding: 12px; background: transparent; color: #152a3a; text-align: left; font-weight: 650 !important; }
+.fv-sort:hover { background: #ddeae8; }
+.fv-diagnostics td { border-top: 1px solid #dbe1e6; padding: 12px; vertical-align: top; overflow-wrap: anywhere; }
+.fv-diagnostics .fv-cell-diagnostic, .fv-diagnostics .fv-cell-page, .fv-diagnostics .fv-cell-logical { font-variant-numeric: tabular-nums; }
+.fv-diagnostics .fv-cell-page, .fv-diagnostics .fv-cell-logical { min-width: 125px; white-space: nowrap; }
+.fv-cell-code { font-family: ui-monospace, monospace; min-width: 280px; white-space: nowrap; }
+.fv-cell-category { min-width: 135px; }
+.fv-cell-description { min-width: 300px; }
+.fv-cell-status { white-space: nowrap; }
 .fv-app .fv-caption { color: #657785; font-size: 12px; }
 .fv-footer { padding: 26px 0 14px; color: #657785; font-size: 12px; text-align: center; }
 .fv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -55,5 +65,4 @@
   .fv-eyebrow { display: none; }
   .fv-intro { padding-top: 30px; }
   .fv-card { padding: 22px 18px; }
-  .fv-category { padding: 14px; }
 }

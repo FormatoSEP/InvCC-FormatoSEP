@@ -7,6 +7,19 @@ from models import Document, Page, VerificationResult, Violation
 from margin_verifier import is_page_number_line
 
 
+def section_name(identifier: str) -> str:
+    """Give configured section identifiers readable Spanish names in diagnostics."""
+
+    return {
+        "title_page": "portada", "dedication_acknowledgements": "dedicatoria y agradecimientos",
+        "approval_page": "hoja de aprobación", "table_of_contents": "índice",
+        "spanish_abstract": "resumen en español", "other_language_abstract": "resumen en otra lengua",
+        "list_of_tables": "lista de tablas", "list_of_figures": "lista de figuras",
+        "list_of_abbreviations": "lista de abreviaturas", "introduction": "introducción",
+        "conclusions": "conclusiones", "bibliography": "bibliografía", "appendices": "anexos",
+    }.get(identifier, identifier)
+
+
 def page_text(page: Page) -> str:
     """Return all text on a page with whitespace normalized."""
 
@@ -18,6 +31,26 @@ def compile_patterns(patterns: list[str]) -> list[re.Pattern[str]]:
     """Compile case-insensitive regular expressions from the rule file."""
 
     return [re.compile(pattern, re.IGNORECASE) for pattern in patterns]
+
+
+def expected_title_page(document: Document, rule: dict[str, Any]) -> int:
+    """Locate the prescribed title position, allowing a preceding blank sheet."""
+
+    number = int(rule["physical_page"])
+    page = next((page for page in document.pages if page.number == number), None)
+    if page is not None and rule.get("allow_preceding_blank_page", False) and page.is_blank:
+        number += 1
+    return number
+
+
+def find_title_pages(document: Document, rule: dict[str, Any]) -> list[int]:
+    """Recognize cover candidates independently of their required-text compliance."""
+
+    patterns = rule.get("identification_text", rule["required_text"])
+    if not patterns:
+        return []
+    return [page.number for page in document.pages
+            if all(re.search(pattern, page_text(page), re.IGNORECASE) for pattern in patterns)]
 
 
 def find_section_pages(
@@ -65,7 +98,7 @@ def find_section_pages(
 def verify_required_text(
     page: Page,
     patterns: list[str],
-    section_name: str,
+    section_identifier: str,
     violations: list[Violation],
 ) -> bool:
     """Record missing required text and return whether all patterns exist."""
@@ -81,7 +114,7 @@ def verify_required_text(
             Violation(
                 page.number,
                 "document_structure",
-                f"{section_name} is missing required text: {', '.join(missing)}",
+                f"La sección {section_name(section_identifier)!r} no contiene el texto requerido: {', '.join(missing)}",
             )
         )
     return not missing
@@ -131,7 +164,7 @@ def verify_ordered_sections(
                     Violation(
                         None,
                         "document_structure",
-                        f"Required section {section_id!r} was not found",
+                        f"No se encontró la sección obligatoria {section_name(section_id)!r}",
                         violation_id=f"structure.{part}.{section_id.replace('acknowledgements', 'acknowledgments')}.missing",
                     )
                 )
@@ -142,7 +175,7 @@ def verify_ordered_sections(
                 Violation(
                     pages[0],
                     "document_structure",
-                    f"Section {section_id!r} exists but no corresponding content was found",
+                    f"La sección {section_name(section_id)!r} existe, pero no se encontró contenido que la justifique",
                 )
             )
 
@@ -151,7 +184,7 @@ def verify_ordered_sections(
                 Violation(
                     None,
                     "document_structure",
-                    f"Section {section_id!r} appears on multiple pages: {pages}",
+                    f"La sección {section_name(section_id)!r} aparece en varias páginas: {pages}",
                 )
             )
 
@@ -161,7 +194,7 @@ def verify_ordered_sections(
                 Violation(
                     page_number,
                     "document_structure",
-                    f"Section {section_id!r} is out of order",
+                    f"La sección {section_name(section_id)!r} está fuera de orden",
                     violation_id=f"structure.{part}.order.wrong",
                 )
             )
@@ -300,8 +333,8 @@ def verify_body_order(document: Document, rule: dict[str, Any]) -> list[Violatio
         return [Violation(
             conclusion if conclusion < introduction else misplaced_development[0],
             "document_structure",
-            f"Body sections are out of order: introduction on page {introduction}, "
-            f"conclusions on page {conclusion}; development must occur between them",
+            f"Las secciones del cuerpo están fuera de orden: la introducción está en la página {introduction} "
+            f"y las conclusiones en la página {conclusion}; el desarrollo debe estar entre ambas",
             violation_id="structure.body.order.wrong",
         )]
     return []
@@ -311,77 +344,43 @@ def verify_thesis_structure(
     document: Document,
     rule: dict[str, Any],
     main_content_start_page: int,
+    title_pages: list[int] | None = None,
 ) -> VerificationResult:
     """Check title, presentation, body, and final thesis sections."""
 
     violations: list[Violation] = []
     if not document.pages:
         return VerificationResult(
-            [Violation(None, "document_structure", "Document has no pages")]
+            [Violation(None, "document_structure", "El documento no tiene páginas")]
         )
 
     title_rule = rule["title_page"]
-    title_page_number = int(title_rule["physical_page"])
-    if (
-        title_rule.get("allow_preceding_blank_page", False)
-        and document.pages[title_page_number - 1].is_blank
-    ):
-        title_page_number += 1
-    if title_page_number > len(document.pages):
+    title_page_number = expected_title_page(document, title_rule)
+    title_pages = find_title_pages(document, title_rule) if title_pages is None else title_pages
+    title_page_identified = title_pages == [title_page_number]
+    uncertainties = []
+    if not title_pages:
         violations.append(
             Violation(
-                None, "document_structure", "Title page is missing",
+                None, "document_structure", "Falta la portada",
                 violation_id="structure.presentation.title_page.missing",
             )
         )
-        title_page_is_valid = False
-    else:
-        title_page = document.pages[title_page_number - 1]
-        text = page_text(title_page)
-        has_title_text = any(
-            re.search(pattern, text, re.IGNORECASE)
-            for pattern in title_rule["required_text"]
-        )
-        other_patterns = [
-            pattern
-            for section in rule["presentation_sections"] + rule["final_sections"]
-            for pattern in section["patterns"]
-        ] + rule["body"]["introduction_patterns"] + rule["body"]["conclusions_patterns"]
-        has_other_heading = any(
-            pattern.fullmatch(line.text.strip())
-            for pattern in compile_patterns(other_patterns)
-            for block in title_page.text_blocks
-            for line in block.lines
-            if line.bounding_box[1] <= title_page.height * 0.5
-        )
-        has_title_elsewhere = any(
-            all(
-                re.search(pattern, page_text(page), re.IGNORECASE)
-                for pattern in title_rule["required_text"]
-            )
-            for page in document.pages
-            if page.number != title_page_number
-        )
-        if not has_title_text and has_other_heading and has_title_elsewhere:
-            violations.append(Violation(
-                title_page_number, "document_structure",
-                "Title page is present elsewhere rather than at its expected position",
-                violation_id="structure.order.wrong",
-            ))
-            title_page_is_valid = False
-        elif not has_title_text and has_other_heading:
-            violations.append(Violation(
-                title_page_number, "document_structure",
-                "Title page is missing: another thesis section occupies its expected page",
-                violation_id="structure.presentation.title_page.missing",
-            ))
-            title_page_is_valid = False
-        else:
-            title_page_is_valid = verify_required_text(
-                title_page, title_rule["required_text"], "title_page", violations
-            )
+    elif len(title_pages) > 1:
+        uncertainties.append(Violation(
+            None, "document_structure",
+            f"Se identificaron varias posibles portadas en las páginas {title_pages}; no se pudo determinar una única portada",
+        ))
+    elif not title_page_identified:
+        violations.append(Violation(
+            title_pages[0], "document_structure",
+            "La portada se encuentra en otra parte del documento y no en la posición esperada",
+            violation_id="structure.order.wrong",
+        ))
+    if len(title_pages) == 1:
+        verify_required_text(document.pages[title_pages[0] - 1], title_rule["required_text"], "title_page", violations)
 
-    presentation_start = title_page_number + int(title_page_is_valid)
+    presentation_start = title_page_number + int(title_page_identified)
     presentation_end = main_content_start_page - 1
     content_evidence = detect_conditional_content(
         document_without_appendices(document, rule),
@@ -393,7 +392,7 @@ def verify_thesis_structure(
             Violation(
                 None,
                 "document_structure",
-                "Presentation sections must appear before the main content",
+                "Las secciones preliminares deben aparecer antes del cuerpo del trabajo",
                 violation_id="structure.order.wrong",
             )
         )
@@ -418,7 +417,7 @@ def verify_thesis_structure(
             Violation(
                 None,
                 "document_structure",
-                "Required section 'introduction' was not found",
+                "No se encontró la sección obligatoria 'introducción'",
                 violation_id="structure.body.introduction.missing",
             )
         )
@@ -427,7 +426,7 @@ def verify_thesis_structure(
             Violation(
                 None,
                 "document_structure",
-                f"Section 'introduction' appears on multiple pages: {introduction_pages}",
+                f"La sección 'introducción' aparece en varias páginas: {introduction_pages}",
             )
         )
 
@@ -443,7 +442,7 @@ def verify_thesis_structure(
             Violation(
                 None,
                 "document_structure",
-                "Required section 'conclusions' was not found",
+                "No se encontró la sección obligatoria 'conclusiones'",
                 violation_id="structure.body.conclusions.missing",
             )
         )
@@ -452,7 +451,7 @@ def verify_thesis_structure(
             Violation(
                 None,
                 "document_structure",
-                f"Section 'conclusions' appears on multiple pages: {conclusions_pages}",
+                f"La sección 'conclusiones' aparece en varias páginas: {conclusions_pages}",
             )
         )
 
@@ -471,8 +470,8 @@ def verify_thesis_structure(
                     None,
                     "document_structure",
                     (
-                        "The body does not contain enough development "
-                        "sections between introduction and conclusions"
+                        "El cuerpo no contiene suficientes secciones de desarrollo "
+                        "entre la introducción y las conclusiones"
                     ),
                     violation_id=(
                         "structure.body.development.missing"
@@ -491,7 +490,7 @@ def verify_thesis_structure(
         part="final",
     )
 
-    return VerificationResult(violations)
+    return VerificationResult(violations, uncertainties)
 
 
 def section_ranges(document: Document, structure: dict[str, Any]) -> dict[str, list[tuple[int, int]]]:
@@ -538,14 +537,14 @@ def verify_structure_properties(document: Document, rule: dict[str, Any]) -> Ver
                 and document.pages[number - 1].is_blank):
             number += 1
         if number > len(document.pages):
-            uncertainties.append(Violation(None, "document_structure", "Title page unavailable for text-order checks"))
+            uncertainties.append(Violation(None, "document_structure", "No se identificó la portada para verificar el orden de su texto"))
         else:
             text = page_text(document.pages[number - 1])
             position = 0
             for pattern in title_rule["required_text"]:
                 match = re.search(pattern, text[position:], re.I)
                 if match is None:
-                    violations.append(Violation(number, "document_structure", f"Title-page text is missing or out of order: {pattern}"))
+                    violations.append(Violation(number, "document_structure", f"El texto de la portada falta o está fuera de orden: {pattern}"))
                     break
                 position += match.end()
 
@@ -558,25 +557,25 @@ def verify_structure_properties(document: Document, rule: dict[str, Any]) -> Ver
             for line in lines:
                 if any(re.fullmatch(pattern, line.text.strip(), re.I)
                        for pattern in section.get("forbidden_headings", [])):
-                    violations.append(Violation(start, "document_structure", f"Section {key!r} must not have heading {line.text.strip()!r}"))
+                    violations.append(Violation(start, "document_structure", f"La sección {section_name(key)!r} no debe tener el encabezado {line.text.strip()!r}"))
             for pattern in section.get("required_roles", []):
                 if not re.search(pattern, page_text(page), re.I):
-                    violations.append(Violation(start, "document_structure", f"Section {key!r} is missing a required tribunal role: {pattern}"))
+                    violations.append(Violation(start, "document_structure", f"En la sección {section_name(key)!r} falta un cargo requerido del tribunal: {pattern}"))
             if section.get("required_heading") and not any(
                     re.fullmatch(section["required_heading"], line.text.strip(), re.I) for line in lines):
-                violations.append(Violation(start, "document_structure", f"Section {key!r} must use its prescribed heading"))
+                violations.append(Violation(start, "document_structure", f"La sección {section_name(key)!r} debe usar el título prescrito"))
             if section.get("maximum_pages") is not None:
                 occupied = [p for p in document.pages if start <= p.number <= end
                             and any(not is_page_number_line(line, p) for block in p.text_blocks for line in block.lines)]
                 if len(occupied) > section["maximum_pages"]:
-                    violations.append(Violation(start, "document_structure", f"Section {key!r} occupies {len(occupied)} pages; maximum is {section['maximum_pages']}"))
+                    violations.append(Violation(start, "document_structure", f"La sección {section_name(key)!r} ocupa {len(occupied)} páginas; el máximo es {section['maximum_pages']}"))
 
         previous = 0
         for pattern in section.get("heading_order", []):
             pages = find_section_pages(document, [pattern], 1, len(document.pages))
             if pages:
                 if min(pages) < previous:
-                    violations.append(Violation(min(pages), "document_structure", f"Headings in section {key!r} are out of order"))
+                    violations.append(Violation(min(pages), "document_structure", f"Los títulos de la sección {section_name(key)!r} están fuera de orden"))
                 previous = max(previous, min(pages))
 
     if rule.get("additional_preliminary_sections") == "after_prescribed":
@@ -584,7 +583,7 @@ def verify_structure_properties(document: Document, rule: dict[str, Any]) -> Ver
         last = max(known_pages, default=0)
         for entry in document.outline:
             if entry.page_number < last and entry.page_number not in known_pages:
-                violations.append(Violation(entry.page_number, "document_structure", f"Additional preliminary section {entry.title!r} must follow the prescribed sections"))
+                violations.append(Violation(entry.page_number, "document_structure", f"La sección preliminar adicional {entry.title!r} debe aparecer después de las secciones prescritas"))
 
     if chapter_rule and chapter_rule.get("position") == "new_page":
         result = verify_chapter_starts(document, rule, chapter_rule)
@@ -611,19 +610,19 @@ def verify_chapter_starts(document: Document, structure: dict, rule: dict) -> Ve
     violations, uncertainties = [], []
     starts = find_section_pages(document, structure["main_content_markers"], 1, len(document.pages))
     if not starts:
-        return VerificationResult([], [Violation(None, "document_structure", "Main-content start unavailable for chapter checks")])
+        return VerificationResult([], [Violation(None, "document_structure", "No se identificó el inicio del cuerpo para verificar los capítulos")])
     finals = {n for section in structure["final_sections"]
               for n in find_section_pages(document, section["patterns"], starts[0], len(document.pages))}
     end = min(finals, default=len(document.pages) + 1)
     entries = [entry for entry in document.outline if entry.level == rule["outline_level"] and starts[0] <= entry.page_number < end]
     if not entries:
-        uncertainties.append(Violation(None, "document_structure", "No chapter bookmarks available to identify chapter starts"))
+        uncertainties.append(Violation(None, "document_structure", "No hay marcadores de capítulos para identificar sus páginas iniciales"))
     for entry in entries:
         page = document.pages[entry.page_number - 1]
         headings = [line for block in page.text_blocks for line in block.lines
                     if heading_text(line.text) == heading_text(entry.title)]
         if not headings:
-            uncertainties.append(Violation(page.number, "document_structure", f"Visible heading for chapter {entry.title!r} could not be located"))
+            uncertainties.append(Violation(page.number, "document_structure", f"No se pudo localizar el título visible del capítulo {entry.title!r}"))
             continue
         largest_size = max((line.font_size or 0) for line in headings)
         heading_y = min(line.bounding_box[1] for line in headings if (line.font_size or 0) == largest_size)
@@ -633,5 +632,5 @@ def verify_chapter_starts(document: Document, structure: dict, rule: dict) -> Ve
                            and line.bounding_box[2] - line.bounding_box[0] >= page.width * rule["minimum_prose_width_ratio"]
                            and len(line.text.strip()) >= 40]
         if preceding_prose:
-            violations.append(Violation(page.number, "document_structure", f"Chapter {entry.title!r} begins after body text on the same page"))
+            violations.append(Violation(page.number, "document_structure", f"El capítulo {entry.title!r} comienza después de otro texto corrido en la misma página"))
     return VerificationResult(violations, uncertainties)

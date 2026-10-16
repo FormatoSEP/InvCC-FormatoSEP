@@ -137,7 +137,7 @@ def verify_line_spacing(
                 Violation(
                     None,
                     "line_spacing",
-                    "Line spacing could not be determined because there is not enough body text",
+                    "No se pudo determinar el interlineado porque no hay suficiente texto corrido",
                 )
             ]
         )
@@ -155,7 +155,7 @@ def verify_line_spacing(
     if compliance_ratio >= minimum_compliance:
         return VerificationResult([])
 
-    allowed_text = " or ".join(f"{value:.1f}" for value in allowed_factors)
+    allowed_text = " o ".join(f"{value:.1f}" for value in allowed_factors)
     violations = []
     for page_number, ratios in page_ratios.items():
         noncompliant = [ratio for ratio in ratios
@@ -165,9 +165,9 @@ def verify_line_spacing(
         violation_id = spacing_violation_id(noncompliant, allowed_factors, tolerance)
         violations.append(Violation(
             page_number, "line_spacing",
-            f"Body text on this page has noncompliant line spacing "
-            f"(median factor {statistics.median(noncompliant):.2f}); expected {allowed_text}. "
-            f"Document compliance is {compliance_ratio:.0%}; minimum is {minimum_compliance:.0%}",
+            f"El texto corrido de esta página tiene un interlineado no permitido "
+            f"(factor mediano {statistics.median(noncompliant):.2f}); se esperaba {allowed_text}. "
+            f"El cumplimiento del documento es {compliance_ratio:.0%}; el mínimo es {minimum_compliance:.0%}",
             violation_id=violation_id,
         ))
     return VerificationResult(violations)
@@ -217,13 +217,13 @@ def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> Ver
             if not is_single and not is_allowed_spacing(factor, allowed, rule["tolerance"]):
                 violations.append(Violation(
                     page.number, "line_spacing",
-                    f"Measured line-spacing factor {factor:.2f}; allowed factors are {allowed}",
+                    f"El factor de interlineado medido es {factor:.2f}; los factores permitidos son {allowed}",
                     violation_id=spacing_violation_id([factor], allowed, rule["tolerance"]),
                 ))
             elif page.number not in abstract_pages:
                 factors.append(min(allowed, key=lambda value: abs(value - factor)))
     if pair_count < rule["minimum_line_pairs"]:
-        uncertainties.append(Violation(None, "line_spacing", "Not enough comparable text lines for document-wide spacing checks"))
+        uncertainties.append(Violation(None, "line_spacing", "No hay suficientes líneas de texto comparables para verificar el interlineado del documento"))
     if rule.get("consistent") and len(set(factors)) > 1:
-        violations.append(Violation(None, "line_spacing", "Prose mixes 1.5 and double spacing outside the abstract exception"))
+        violations.append(Violation(None, "line_spacing", "El texto corrido mezcla espacio y medio y doble espacio fuera de la excepción del resumen"))
     return VerificationResult(violations, uncertainties)

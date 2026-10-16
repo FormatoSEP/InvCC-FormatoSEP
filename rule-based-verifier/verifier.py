@@ -9,6 +9,8 @@ from document_structure_verifier import (
     verify_structure_properties,
     section_ranges,
     document_without_appendices,
+    expected_title_page,
+    find_title_pages,
 )
 from line_spacing_verifier import verify_line_spacing, verify_document_spacing
 from typography_verifier import verify_typography
@@ -31,8 +33,10 @@ def verify_document(
 
     structure_rule = rules.get("document_structure")
     boundary = None
+    title_pages = []
     structure_violations: list[Violation] = []
     if structure_rule is not None:
+        title_pages = find_title_pages(document, structure_rule["title_page"])
         structure_violations.extend(verify_body_order(document, structure_rule))
         boundary = detect_main_content_start(document, structure_rule)
         if boundary.status != "detected":
@@ -44,6 +48,7 @@ def verify_document(
                 document,
                 structure_rule,
                 boundary.page_number,
+                title_pages,
             )
             structure_violations.extend(result.violations)
             uncertainties.extend(result.uncertainties)
@@ -100,30 +105,34 @@ def verify_document(
                 Violation(
                     None,
                     "document_structure",
-                    "Page numbering requires a document-structure rule",
+                    "La verificación de la numeración requiere una regla de estructura del documento",
                 )
             )
         elif boundary.status == "detected":
-            title_page_is_valid = not any(
-                "title_page" in violation.message
-                or "Title page" in violation.message
-                for violation in structure_violations
-            )
+            title_page_identified = title_pages == [
+                expected_title_page(document, structure_rule["title_page"])
+            ]
+            title_page_ambiguous = len(title_pages) > 1
             parts_out_of_order = any(
                 violation.violation_id == "structure.order.wrong"
                 for violation in structure_violations
             )
-            if not title_page_is_valid and parts_out_of_order:
+            if title_page_ambiguous:
                 uncertainties.append(Violation(
                     None, "page_numbering",
-                    "Page numbering could not be verified because thesis parts are out of order",
+                    "No se pudo verificar la numeración porque hay varias posibles portadas",
+                ))
+            elif not title_page_identified and parts_out_of_order:
+                uncertainties.append(Violation(
+                    None, "page_numbering",
+                    "No se pudo verificar la numeración porque las partes de la tesis están fuera de orden",
                 ))
             else:
                 result = verify_page_numbering(
                     format_document,
                     page_numbering_rule,
                     body_start,
-                    title_page_is_valid=title_page_is_valid,
+                    title_page_identified=title_page_identified,
                 )
                 violations.extend(result.violations)
                 uncertainties.extend(result.uncertainties)
@@ -133,7 +142,7 @@ def verify_document(
                 Violation(
                     None,
                     "page_numbering",
-                    "Page numbering could not be verified because the body start or title page is unavailable",
+                    "No se pudo verificar la numeración porque no se identificó el inicio del cuerpo o la portada",
                 )
             )
 
@@ -156,7 +165,7 @@ def verify_document(
             Violation(
                 None,
                 "line_spacing",
-                "Line-spacing verification requires a document-structure rule",
+                "La verificación del interlineado requiere una regla de estructura del documento",
             )
         )
     elif line_spacing_rule is not None:
@@ -177,8 +186,8 @@ def verify_document(
                     None,
                     "line_spacing",
                     (
-                        "Line spacing could not be determined because the "
-                        "start of the main content is unknown"
+                        "No se pudo determinar el interlineado porque "
+                        "se desconoce el inicio del cuerpo del trabajo"
                     ),
                 )
             )

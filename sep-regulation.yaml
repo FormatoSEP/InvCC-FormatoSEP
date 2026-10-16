@@ -59,6 +59,10 @@ document_structure:
   title_page:
     physical_page: 1
     allow_preceding_blank_page: true
+    identification_text:
+      - 'universidad de costa rica'
+      - 'sistema de estudios de posgrado'
+      - '(?:tesis|trabajo final de investigación aplicada).*sometid[oa]'
     required_text:
       - 'universidad de costa rica'
       - 'sistema de estudios de posgrado'

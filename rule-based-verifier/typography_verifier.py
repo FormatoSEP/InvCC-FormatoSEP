@@ -25,8 +25,8 @@ def verify_typography(document: Document, rule: dict) -> VerificationResult:
             for name in set(font_family(font) for font in line.font_names):
                 counts[name] += 1
     if sum(counts.values()) < rule["minimum_body_lines"]:
-        return VerificationResult([], [Violation(None, "typography", "Not enough prose with font metadata to check font consistency")])
+        return VerificationResult([], [Violation(None, "typography", "No hay suficiente texto corrido con datos tipográficos para verificar la uniformidad de la fuente")])
     family, count = counts.most_common(1)[0]
     if count / sum(counts.values()) < rule["minimum_family_ratio"]:
-        return VerificationResult([Violation(None, "typography", f"Prose uses inconsistent font families: {dict(sorted(counts.items()))}; dominant family is {family}")])
+        return VerificationResult([Violation(None, "typography", f"El texto corrido usa familias tipográficas inconsistentes: {dict(sorted(counts.items()))}; la familia predominante es {family}")])
     return VerificationResult([])

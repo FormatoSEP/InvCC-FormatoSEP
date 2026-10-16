@@ -3,7 +3,7 @@
 import re
 
 from document_structure_verifier import (
-    caption_details, document_without_appendices, find_section_pages,
+    caption_details, document_without_appendices, find_section_pages, section_name,
 )
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import find_number_candidates, is_in_number_region, to_roman
@@ -109,7 +109,7 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
         if rule.get("include_title_page"):
             if not any(any(re.fullmatch(pattern, title, re.I) for pattern in rule["title_entry_patterns"])
                        and label.casefold() == "i" for title, label in entries):
-                violations.append(Violation(start, "document_structure", "Contents must include the title page with logical page i"))
+                violations.append(Violation(start, "document_structure", "El índice debe incluir la portada con la página lógica i"))
         for section in sections:
             if section["id"] == "table_of_contents":
                 continue
@@ -122,12 +122,12 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
                 titles = section_titles(document, section, page_number)
                 number = logical_page_label(document, page_number, structure)
                 if not titles or number is None:
-                    uncertainties.append(Violation(start, "document_structure", f"Cannot identify title or page label for index entry {section['id']}"))
+                    uncertainties.append(Violation(start, "document_structure", f"No se pudo identificar el título o la etiqueta de página de la entrada del índice {section_name(section['id'])!r}"))
                     continue
                 for title in titles:
                     if not any(re.sub(r"\s+", "", title).casefold() == re.sub(r"\s+", "", entry).casefold()
                                and number.casefold() == label.casefold() for entry, label in entries):
-                        violations.append(Violation(start, "document_structure", f"Contents must list {title!r} with page {number}"))
+                        violations.append(Violation(start, "document_structure", f"El índice debe incluir {title!r} con la página {number}"))
 
     caption_document = document_without_appendices(document, structure)
     for section in structure["presentation_sections"]:
@@ -152,7 +152,7 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
                         seen.add(identity)
                         number = logical_page_label(document, page.number, structure)
                         if number is None:
-                            uncertainties.append(Violation(start, "document_structure", f"Cannot identify page label for {kind} {identifier}"))
+                            uncertainties.append(Violation(start, "document_structure", f"No se pudo identificar la etiqueta de página de {kind} {identifier}"))
                             continue
                         found = False
                         for title, label in entries:
@@ -161,5 +161,5 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
                                 found = True
                                 break
                         if not found:
-                            violations.append(Violation(start, "document_structure", f"List must reference {kind} {identifier} on page {number}"))
+                            violations.append(Violation(start, "document_structure", f"La lista debe referenciar {kind} {identifier} en la página {number}"))
     return VerificationResult(violations, uncertainties)

@@ -112,6 +112,7 @@ def extract_document(pdf_path: str | Path) -> Document:
                         and not images
                         and not drawings
                     ),
+                    logical_label=decode_label_prefix(pdf_page.get_label()) or None,
                 )
             )
 

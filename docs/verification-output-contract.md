@@ -23,12 +23,14 @@ documents:
       - rule: page_size
         violation_id: page_size.not_letter
         violation_numeric_id: 1
-        message: Two pages have dimensions different from those required.
+        message: Dos páginas tienen dimensiones diferentes de las requeridas.
         evidence:
           - page: 1
-            description: "Size: 21.00 × 29.70 cm; expected: 21.59 × 27.94 cm."
+            logical_page: i
+            description: "Tamaño: 21.00 × 29.70 cm; se esperaba: 21.59 × 27.94 cm."
           - page: 2
-            description: "Size: 21.00 × 29.70 cm; expected: 21.59 × 27.94 cm."
+            logical_page: ii
+            description: "Tamaño: 21.00 × 29.70 cm; se esperaba: 21.59 × 27.94 cm."
     uncertainties: []
 
   - file: thesis_0003.pdf
@@ -38,10 +40,11 @@ documents:
       - rule: document_structure
         violation_id: null
         violation_numeric_id: null
-        message: The start of the document body could not be confirmed.
+        message: No se pudo confirmar el inicio del cuerpo del documento.
         evidence:
           - page: null
-            description: Available evidence is insufficient to identify the body start.
+            logical_page: null
+            description: La evidencia disponible no permite identificar el inicio del cuerpo.
 ```
 
 All fields shown in the example are required. Empty lists are written as `[]`;
@@ -97,7 +100,13 @@ Each evidence entry contains:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `page` | Positive integer or `null` | Physical PDF page number, starting at 1; `null` for document-level evidence. |
+| `logical_page` | Nonempty string or `null` | PDF page label, or an unambiguous visible page number when no label exists; `null` when unavailable or the evidence is document-level. |
 | `description` | Nonempty string | Description of the observation, measurement, or limitation. |
+
+Messages and descriptions are written in Spanish. Logical labels describe the
+document's numbering, not the number prescribed by a rule; Roman numerals and
+prefixes are preserved. Reports produced before `logical_page` was added may omit
+that field; readers should treat an absent value as `null`.
 
 `rule` does not identify an error type or require membership in a catalog.
 A finding is not rejected because its identifier is absent from `errors.yaml`.

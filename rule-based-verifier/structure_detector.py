@@ -66,7 +66,7 @@ def detect_main_content_start(
 
     if len(bookmark_pages) > 1:
         details = ", ".join(
-            f"{entry.title!r} on page {entry.page_number}"
+            f"{entry.title!r} en la página {entry.page_number}"
             for entry in bookmark_matches
         )
         return BoundaryResult(
@@ -74,7 +74,7 @@ def detect_main_content_start(
             page_number=None,
             sources=["bookmarks"],
             matching_entries=bookmark_matches,
-            message=f"Main-content bookmarks point to different pages: {details}",
+            message=f"Los marcadores del inicio del cuerpo apuntan a páginas diferentes: {details}",
         )
 
     if len(page_label_pages) > 1:
@@ -84,7 +84,7 @@ def detect_main_content_start(
             page_number=None,
             sources=["page_labels"],
             matching_entries=bookmark_matches,
-            message=f"Page labels contain multiple Roman-to-Arabic transitions: {pages}",
+            message=f"Las etiquetas de página contienen varias transiciones de números romanos a arábigos: {pages}",
         )
 
     detected_pages = set(bookmark_pages + page_label_pages)
@@ -101,8 +101,8 @@ def detect_main_content_start(
             sources=[],
             matching_entries=[],
             message=(
-                "Neither PDF bookmarks nor page labels identify the start "
-                "of the main content"
+                "Ni los marcadores ni las etiquetas de página del PDF permiten identificar "
+                "el inicio del cuerpo del trabajo"
             ),
         )
 
@@ -113,8 +113,8 @@ def detect_main_content_start(
             sources=sources,
             matching_entries=bookmark_matches,
             message=(
-                f"Bookmarks indicate page {bookmark_pages[0]}, but page "
-                f"labels indicate page {page_label_pages[0]}"
+                f"Los marcadores indican la página {bookmark_pages[0]}, pero las "
+                f"etiquetas de página indican la página {page_label_pages[0]}"
             ),
         )
 
@@ -125,7 +125,7 @@ def detect_main_content_start(
         sources=sources,
         matching_entries=bookmark_matches,
         message=(
-            f"Main content begins on physical page {page_number}, "
-            f"identified by {', '.join(sources)}"
+            f"El cuerpo del trabajo comienza en la página física {page_number}, "
+            f"identificada mediante {', '.join(sources)}"
         ),
     )

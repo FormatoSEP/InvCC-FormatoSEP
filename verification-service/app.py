@@ -130,7 +130,7 @@ def verify():
     for finding in result["uncertainties"]:
         if finding["rule"] == "pdf_processing":
             finding["message"] = "No fue posible completar el análisis del PDF."
-            finding["evidence"] = [{"page": None, "description": finding["message"]}]
+            finding["evidence"] = [{"page": None, "logical_page": None, "description": finding["message"]}]
     result["file"] = filename
     return jsonify(build_report([result]))
 

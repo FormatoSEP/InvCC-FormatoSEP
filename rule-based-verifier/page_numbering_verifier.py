@@ -132,7 +132,7 @@ def select_candidate(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Page number {expected!r} appears more than once",
+                f"El número de página {expected!r} aparece más de una vez",
             )
         )
         return exact_matches[0]
@@ -141,22 +141,22 @@ def select_candidate(
         if edge_candidates:
             values = ", ".join(repr(line.text.strip()) for line in edge_candidates)
             style_name = (
-                "lowercase Roman numerals"
+                "números romanos en minúscula"
                 if style == "lower_roman"
-                else "Arabic numerals"
+                else "números arábigos"
             )
             violations.append(
                 Violation(
                     page.number,
                     "page_numbering",
-                    f"Page number uses the wrong style: {values}; "
-                    f"expected {style_name}",
+                    f"El número de página usa un estilo incorrecto: {values}; "
+                    f"se esperaban {style_name}",
                     violation_id=f"numbering.{part}.wrong_style",
                 )
             )
             return None
         violations.append(
-            Violation(page.number, "page_numbering", "Page number is missing")
+            Violation(page.number, "page_numbering", "Falta el número de página")
         )
         return None
 
@@ -166,7 +166,7 @@ def select_candidate(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Multiple page-number candidates found: {values}",
+                f"Se encontraron varios posibles números de página: {values}",
             )
         )
 
@@ -178,7 +178,7 @@ def select_candidate(
             Violation(
                 page.number,
                 "page_numbering",
-                f"Page number is {actual!r}; expected {expected!r}",
+                f"El número de página es {actual!r}; se esperaba {expected!r}",
             )
         )
 
@@ -226,7 +226,7 @@ def verify_preliminary_position(
             Violation(
                 page.number,
                 "page_numbering",
-                "Roman page number is not centered in the bottom region",
+                "El número de página romano no está centrado en la parte inferior",
                 violation_id="numbering.preliminary.wrong_position",
             )
         )
@@ -238,8 +238,8 @@ def verify_preliminary_position(
                 page.number,
                 "page_numbering",
                 (
-                    f"Page number is {bottom_distance:.2f} cm from the "
-                    f"bottom; minimum is {minimum:.2f} cm"
+                    f"El número de página está a {bottom_distance:.2f} cm del "
+                    f"borde inferior; el mínimo es {minimum:.2f} cm"
                 ),
                 violation_id="numbering.preliminary.wrong_position",
             )
@@ -269,7 +269,7 @@ def verify_main_position(
             Violation(
                 page.number,
                 "page_numbering",
-                "Arabic page number is not in the top-right region",
+                "El número de página arábigo no está en la esquina superior derecha",
                 violation_id="numbering.main.wrong_position",
             )
         )
@@ -281,8 +281,8 @@ def verify_main_position(
                 page.number,
                 "page_numbering",
                 (
-                    f"Page number is {top_distance:.2f} cm from the top; "
-                    f"minimum is {minimum_top:.2f} cm"
+                    f"El número de página está a {top_distance:.2f} cm del borde superior; "
+                    f"el mínimo es {minimum_top:.2f} cm"
                 ),
                 violation_id="numbering.main.wrong_position",
             )
@@ -295,8 +295,8 @@ def verify_main_position(
                 page.number,
                 "page_numbering",
                 (
-                    f"Page number is {right_distance:.2f} cm from the right; "
-                    f"minimum is {minimum_right:.2f} cm"
+                    f"El número de página está a {right_distance:.2f} cm del borde derecho; "
+                    f"el mínimo es {minimum_right:.2f} cm"
                 ),
                 violation_id="numbering.main.wrong_position",
             )
@@ -308,9 +308,9 @@ def verify_page_numbering(
     rule: dict[str, Any],
     main_content_start_page: int,
     *,
-    title_page_is_valid: bool = True,
+    title_page_identified: bool = True,
 ) -> VerificationResult:
-    """Verify hidden title numbering and visible preliminary/body numbers."""
+    """Verify numbering from cover identification, not required-text compliance."""
 
     violations: list[Violation] = []
     uncertainties: list[Violation] = []
@@ -318,22 +318,23 @@ def verify_page_numbering(
     title_page = int(title_page_rule["physical_page"])
     if (
         title_page_rule.get("allow_preceding_blank_page", False)
+        and title_page <= len(document.pages)
         and document.pages[title_page - 1].is_blank
     ):
         title_page += 1
     main_start = main_content_start_page
-    if not title_page_is_valid:
+    if not title_page_identified:
         uncertainties.append(Violation(
             None, "page_numbering",
-            "Title-page numbering and preliminary number values could not be verified "
-            "because a valid title page is unavailable; styles and positions were checked",
+            "No se pudieron verificar la numeración de la portada ni los valores de los números preliminares "
+            "porque no se pudo identificar la portada; sí se verificaron los estilos y las posiciones",
         ))
 
     for page in document.pages:
         if page.number < title_page:
             continue
 
-        if page.number == title_page and title_page_is_valid:
+        if page.number == title_page and title_page_identified:
             visible_title_numbers = [
                 line
                 for line in find_number_candidates(page)
@@ -344,7 +345,7 @@ def verify_page_numbering(
                     Violation(
                         page.number,
                         "page_numbering",
-                        "Title page must not display its page number",
+                        "La portada no debe mostrar su número de página",
                         violation_id="numbering.title.visible",
                     )
                 )
@@ -352,7 +353,7 @@ def verify_page_numbering(
 
         if page.number < main_start:
             logical_page_number = page.number - title_page + 1
-            expected = to_roman(logical_page_number) if title_page_is_valid else None
+            expected = to_roman(logical_page_number) if title_page_identified else None
             number = select_candidate(
                 page,
                 expected,
