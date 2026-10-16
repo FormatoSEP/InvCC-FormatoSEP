@@ -24,3 +24,14 @@ python main.py ../corpus-generator/output/corpus/ground_truth.yaml ../corpus-gen
 All paths may be absolute or relative to the current directory. The command prints
 a summary and writes a YAML report with differences and inconclusive checks.
 It exits with status `1` if IDs, pages or decisions differ; otherwise, `0`.
+
+== Tests
+
+From this directory, using the same environment:
+
+[source,shell]
+----
+python -m unittest discover -s tests -v
+----
+
+Tests use temporary YAML files and do not require PDFs, LaTeX or network access.
