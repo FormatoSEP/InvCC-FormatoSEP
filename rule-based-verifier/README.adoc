@@ -36,3 +36,6 @@ From this directory, using the same environment:
 ----
 python -m unittest discover -s tests -v
 ----
+
+Tests use independent examples and temporary PDFs; no corpus, LaTeX or network
+access is required.

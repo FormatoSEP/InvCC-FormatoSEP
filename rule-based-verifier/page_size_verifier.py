@@ -1,5 +1,6 @@
 """Verify the physical dimensions of every PDF page."""
 
+from math import isclose
 from typing import Any
 
 from models import Document, VerificationResult, Violation
@@ -32,8 +33,10 @@ def verify_page_size(
         height_difference = abs(actual_height - expected_height)
 
         if (
-            width_difference > width_tolerance
-            or height_difference > height_tolerance
+            (width_difference > width_tolerance
+             and not isclose(width_difference, width_tolerance, rel_tol=0, abs_tol=1e-9))
+            or (height_difference > height_tolerance
+                and not isclose(height_difference, height_tolerance, rel_tol=0, abs_tol=1e-9))
         ):
             violations.append(
                 Violation(
