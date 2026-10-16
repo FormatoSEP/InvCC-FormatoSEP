@@ -17,6 +17,7 @@ __pycache__/
 *.dvi
 *.fdb_latexmk
 *.fls
+*.gt
 *.lof
 *.lot
 *.log
