@@ -48,8 +48,7 @@ def record_from_metadata(metadata: dict, build_dir: Path) -> dict:
     page_kinds, paragraph_pages = read_page_trace(build_dir, expected_paragraphs)
 
     errors = []
-    violation_id = metadata["violation_id"]
-    if violation_id:
+    for violation_id in metadata["violation_ids"]:
         group = violation_id.partition(".")[0]
         error = {"id": violation_id}
         if group == "structure":

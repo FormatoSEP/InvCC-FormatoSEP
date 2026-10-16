@@ -69,19 +69,9 @@ def verify_document(
 
     margin_rule = rules.get("margin")
     if margin_rule is not None:
-        body_structure_problems = (
-            "introduction",
-            "conclusions",
-            "development sections",
-        )
         body_structure_is_usable = (
             boundary is not None
             and boundary.status == "detected"
-            and not any(
-                problem in violation.message.lower()
-                for violation in structure_violations
-                for problem in body_structure_problems
-            )
         )
         result = verify_margins(
             format_document,
@@ -101,21 +91,41 @@ def verify_document(
                     "Page numbering requires a document-structure rule",
                 )
             )
-        elif (
-            boundary.status == "detected"
-            and not any(
+        elif boundary.status == "detected":
+            title_page_is_valid = not any(
                 "title_page" in violation.message
                 or "Title page" in violation.message
                 for violation in structure_violations
             )
-        ):
-            result = verify_page_numbering(
-                format_document,
-                page_numbering_rule,
-                boundary.page_number,
+            parts_out_of_order = any(
+                violation.violation_id == "structure.order.wrong"
+                for violation in structure_violations
             )
-            violations.extend(result.violations)
-            uncertainties.extend(result.uncertainties)
+            if not title_page_is_valid and parts_out_of_order:
+                uncertainties.append(Violation(
+                    None, "page_numbering",
+                    "Page numbering could not be verified because thesis parts are out of order",
+                ))
+            else:
+                numbering_start = boundary.page_number
+                if any(v.violation_id == "structure.body.order.wrong" for v in structure_violations):
+                    # Introduction need not be the first chapter in a misordered body.
+                    preliminary_pages = [
+                        page for section in structure_rule["presentation_sections"]
+                        for page in find_section_pages(document, section["patterns"], 1, len(document.pages))
+                    ]
+                    chapter_pages = [entry.page_number for entry in document.outline
+                                     if entry.level == 1 and entry.page_number > max(preliminary_pages, default=0)]
+                    if chapter_pages:
+                        numbering_start = min(chapter_pages)
+                result = verify_page_numbering(
+                    format_document,
+                    page_numbering_rule,
+                    numbering_start,
+                    title_page_is_valid=title_page_is_valid,
+                )
+                violations.extend(result.violations)
+                uncertainties.extend(result.uncertainties)
 
         else:
             uncertainties.append(

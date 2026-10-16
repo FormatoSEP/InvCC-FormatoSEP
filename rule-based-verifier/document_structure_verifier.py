@@ -349,7 +349,14 @@ def verify_thesis_structure(
             for page in document.pages
             if page.number != title_page_number
         )
-        if not has_title_text and has_other_heading and not has_title_elsewhere:
+        if not has_title_text and has_other_heading and has_title_elsewhere:
+            violations.append(Violation(
+                title_page_number, "document_structure",
+                "Title page is present elsewhere rather than at its expected position",
+                violation_id="structure.order.wrong",
+            ))
+            title_page_is_valid = False
+        elif not has_title_text and has_other_heading:
             violations.append(Violation(
                 title_page_number, "document_structure",
                 "Title page is missing: another thesis section occupies its expected page",
@@ -390,7 +397,7 @@ def verify_thesis_structure(
     introduction_pages = find_section_pages(
         document,
         rule["body"]["introduction_patterns"],
-        main_content_start_page,
+        1,
         len(document.pages),
     )
     if not introduction_pages:
@@ -414,7 +421,7 @@ def verify_thesis_structure(
     conclusions_pages = find_section_pages(
         document,
         rule["body"]["conclusions_patterns"],
-        main_content_start_page,
+        1,
         len(document.pages),
     )
     conclusions_page = conclusions_pages[0] if conclusions_pages else None

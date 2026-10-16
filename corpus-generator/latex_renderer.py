@@ -133,7 +133,7 @@ def render_title_page(spec: dict) -> str:
             f"    {{\\LARGE\\textsc{{{title}}}\\par}}",
             "",
             r"    \vspace*{\stretch{0.9}}",
-            r"    \parbox{6in}{\centering",
+            r"    \parbox{\linewidth}{\centering",
             "      \\large Tesis sometida a la consideración de la Comisión del Programa",
             "      de Estudios de Posgrado en Computación e Informática para optar al grado",
             "      de Maestría Académica. Documento sintético "

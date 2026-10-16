@@ -1,6 +1,7 @@
 """Measure page margins while excluding page numbers and running headers."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,6 +17,7 @@ from models import (
 POINTS_PER_CM = 72 / 2.54
 MARGIN_TOLERANCE_CM = 0.05
 MIN_BODY_LINES = 5
+MIN_VERTICAL_BODY_LINES = 2
 MIN_BODY_LINE_WIDTH_RATIO = 0.45
 BODY_FONT_SIZE_TOLERANCE = 0.5
 BODY_MINIMUM_GAP_FACTOR = 1.0
@@ -190,7 +192,8 @@ def are_consecutive_body_lines(first: TextLine, second: TextLine) -> bool:
 
 
 def body_text_lines(
-    page: Page, excluded_block_ids: set[int] | None = None
+    page: Page, excluded_block_ids: set[int] | None = None,
+    minimum_group_lines: int = MIN_BODY_LINES,
 ) -> list[TextLine]:
     """Return long lines belonging to groups of continuous body text."""
 
@@ -224,11 +227,11 @@ def body_text_lines(
             current_group.append(line)
             continue
 
-        if len(current_group) >= MIN_BODY_LINES:
+        if len(current_group) >= minimum_group_lines:
             groups.append(current_group)
         current_group = [line]
 
-    if len(current_group) >= MIN_BODY_LINES:
+    if len(current_group) >= minimum_group_lines:
         groups.append(current_group)
 
     return [line for group in groups for line in group]
@@ -260,12 +263,19 @@ def estimate_body_vertical_margins(
 ) -> dict[str, float] | None:
     """Estimate top and bottom margins from body-text line edges."""
 
-    body_lines = body_text_lines(page, excluded_block_ids)
-    if len(body_lines) < MIN_BODY_LINES:
+    # Short paragraph continuations can establish a page's vertical text edges.
+    body_lines = body_text_lines(page, excluded_block_ids, MIN_VERTICAL_BODY_LINES)
+    if len(body_lines) < MIN_VERTICAL_BODY_LINES:
         return None
 
-    top_edge = min(line.bounding_box[1] for line in body_lines)
-    bottom_edge = max(line.bounding_box[3] for line in body_lines)
+    # Once prose is identified, even a one-line continuation can reach the frame.
+    sizes = Counter(round(line.font_size, 1) for line in body_lines)
+    body_size = max(sizes, key=lambda size: (sizes[size], -size))
+    edge_lines = [line for line in body_text_lines(page, excluded_block_ids, 1)
+                  if line.font_size is not None
+                  and abs(line.font_size - body_size) <= BODY_FONT_SIZE_TOLERANCE]
+    top_edge = min(line.bounding_box[1] for line in edge_lines)
+    bottom_edge = max(line.bounding_box[3] for line in edge_lines)
     return {
         "top": points_to_cm(top_edge),
         "bottom": points_to_cm(page.height - bottom_edge),

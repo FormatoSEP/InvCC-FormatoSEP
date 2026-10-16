@@ -86,9 +86,9 @@ def remove_empty_content_lists(
 def generate_spec(
     corpus_index: int,
     rules: dict,
-    mutation_id: str | None = None,
+    mutation_ids: tuple[str, ...] = (),
 ) -> dict:
-    """Build one deterministic valid or singly mutated thesis specification."""
+    """Build reproducible thesis content and apply the supplied error variants."""
     thesis_seed = stable_seed("thesis", GLOBAL_SEED, corpus_index)
     content_seed = stable_seed(thesis_seed, "content")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
@@ -97,8 +97,9 @@ def generate_spec(
     )
     include_foreign_abstract = optional_structure_rng.random() < 0.5
     include_appendices = optional_structure_rng.random() < 0.5
-    removed_block = STRUCTURE_REMOVALS.get(mutation_id, (None, None))[1]
-    if STRUCTURE_ORDER_TARGETS.get(mutation_id) == "final":
+    removed_blocks = {STRUCTURE_REMOVALS[identifier][1] for identifier in mutation_ids
+                      if identifier in STRUCTURE_REMOVALS}
+    if any(STRUCTURE_ORDER_TARGETS.get(identifier) == "final" for identifier in mutation_ids):
         include_appendices = True
 
     chapter_count = structure_rng.randint(*CHAPTER_RANGE)
@@ -162,9 +163,9 @@ def generate_spec(
 
     figure_count = structure_rng.randint(*FIGURE_RANGE)
     table_count = structure_rng.randint(*TABLE_RANGE)
-    if removed_block == structure.LIST_OF_FIGURES:
+    if structure.LIST_OF_FIGURES in removed_blocks:
         figure_count = max(1, figure_count)
-    if removed_block == structure.LIST_OF_TABLES:
+    if structure.LIST_OF_TABLES in removed_blocks:
         table_count = max(1, table_count)
 
     placement_rng = random.Random(stable_seed(content_seed, "placement"))
@@ -225,7 +226,7 @@ def generate_spec(
         has_figures=figure_count > 0,
         include_appendices=include_appendices,
     )
-    if mutation_id is not None:
+    for mutation_id in mutation_ids:
         apply_mutation(
             base_layout,
             base_structure,
@@ -245,5 +246,5 @@ def generate_spec(
         "tables": tables,
         "structure": base_structure,
         "layout": base_layout,
-        "violation_id": mutation_id,
+        "violation_ids": list(mutation_ids),
     }

@@ -44,7 +44,7 @@ def findings_to_report(findings: list[Violation]) -> list[dict[str, Any]]:
 
 
 def verify_pdf(pdf_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
-    """Verify one PDF and convert its result to the version 1.1 contract."""
+    """Verify one PDF and convert its result to the version 1.0 contract."""
 
     try:
         document = extract_document(pdf_path)
@@ -104,7 +104,7 @@ def build_report(pdf_results: list[dict[str, Any]]) -> dict[str, Any]:
     """Build a versioned report from document verification results."""
 
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.0",
         "summary": summarize_results(pdf_results),
         "documents": pdf_results,
     }
