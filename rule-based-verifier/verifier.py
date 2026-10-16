@@ -8,7 +8,7 @@ from document_structure_verifier import (
     verify_thesis_structure,
     verify_structure_properties,
     section_ranges,
-    document_before_appendices,
+    document_without_appendices,
 )
 from line_spacing_verifier import verify_line_spacing, verify_document_spacing
 from typography_verifier import verify_typography
@@ -53,7 +53,19 @@ def verify_document(
         violations.extend(result.violations)
         uncertainties.extend(result.uncertainties)
 
-    format_document = document_before_appendices(document, structure_rule) if structure_rule else document
+    format_document = document_without_appendices(document, structure_rule) if structure_rule else document
+    body_start = boundary.page_number if boundary is not None and boundary.status == "detected" else None
+    if body_start is not None and any(
+        violation.violation_id == "structure.body.order.wrong" for violation in structure_violations
+    ):
+        # Misordered chapters still belong to the body, even before Introduction.
+        preliminary_pages = [
+            page for section in structure_rule["presentation_sections"]
+            for page in find_section_pages(document, section["patterns"], 1, len(document.pages))
+        ]
+        chapter_pages = [entry.page_number for entry in document.outline
+                         if entry.level == 1 and entry.page_number > max(preliminary_pages, default=0)]
+        body_start = min(chapter_pages, default=body_start)
 
     page_size_rule = rules.get("page_size")
     if page_size_rule is not None:
@@ -107,21 +119,10 @@ def verify_document(
                     "Page numbering could not be verified because thesis parts are out of order",
                 ))
             else:
-                numbering_start = boundary.page_number
-                if any(v.violation_id == "structure.body.order.wrong" for v in structure_violations):
-                    # Introduction need not be the first chapter in a misordered body.
-                    preliminary_pages = [
-                        page for section in structure_rule["presentation_sections"]
-                        for page in find_section_pages(document, section["patterns"], 1, len(document.pages))
-                    ]
-                    chapter_pages = [entry.page_number for entry in document.outline
-                                     if entry.level == 1 and entry.page_number > max(preliminary_pages, default=0)]
-                    if chapter_pages:
-                        numbering_start = min(chapter_pages)
                 result = verify_page_numbering(
                     format_document,
                     page_numbering_rule,
-                    numbering_start,
+                    body_start,
                     title_page_is_valid=title_page_is_valid,
                 )
                 violations.extend(result.violations)
@@ -161,7 +162,7 @@ def verify_document(
     elif line_spacing_rule is not None:
         line_spacing_start_page = None
         if boundary is not None and boundary.status == "detected":
-            line_spacing_start_page = boundary.page_number
+            line_spacing_start_page = body_start
         elif boundary is not None and boundary.matching_entries:
             bookmark_pages = {
                 entry.page_number

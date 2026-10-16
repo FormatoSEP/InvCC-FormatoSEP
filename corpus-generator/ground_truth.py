@@ -1,4 +1,4 @@
-"""Locate applied mutations using LaTeX's final physical-page trace."""
+"""Separate applied mutations from observable errors using source and render traces."""
 
 from __future__ import annotations
 
@@ -6,6 +6,21 @@ import re
 from pathlib import Path
 
 import yaml
+
+from page_annotations import observable_margin_pages, observable_spacing_pages, rendered_lines
+
+
+class GroundTruthDumper(yaml.SafeDumper):
+    """Keep page lists inline without changing the rest of the YAML layout."""
+
+    def represent_mapping(self, tag, mapping, flow_style=None):
+        """Use flow style only for sequences stored under the pages key."""
+
+        node = super().represent_mapping(tag, mapping, flow_style)
+        for key, value in node.value:
+            if key.value == "pages" and isinstance(value, yaml.SequenceNode):
+                value.flow_style = True
+        return node
 
 
 def read_page_trace(build_dir: Path, expected_paragraphs: int) -> tuple[dict[int, str], set[int]]:
@@ -38,14 +53,19 @@ def read_page_trace(build_dir: Path, expected_paragraphs: int) -> tuple[dict[int
     return page_kinds, paragraph_pages
 
 
-def record_from_metadata(metadata: dict, build_dir: Path) -> dict:
-    """Annotate mutations with their applied pages, not verifier detections."""
+def record_from_metadata(metadata: dict, build_dir: Path, pdf_path: Path, rules: dict) -> dict:
+    """Annotate expected errors independently of the verifier's findings."""
     expected_paragraphs = sum(
         item["type"] == "paragraph"
         for chapter in metadata["chapters"] if chapter["role"] in metadata["structure"]["body"]
         for section in chapter["sections"] for item in section["items"]
     )
     page_kinds, paragraph_pages = read_page_trace(build_dir, expected_paragraphs)
+    document_pages = {page for page, kind in page_kinds.items() if kind != "appendix"}
+    rendered = rendered_lines(pdf_path, metadata) if any(
+        identifier.startswith(("margin.", "line_spacing."))
+        for identifier in metadata["violation_ids"]
+    ) else {}
 
     errors = []
     for violation_id in metadata["violation_ids"]:
@@ -55,7 +75,7 @@ def record_from_metadata(metadata: dict, build_dir: Path) -> dict:
             error["scope"] = "document"
         else:
             if group in {"page_size", "margin"}:
-                pages = {page for page, kind in page_kinds.items() if kind != "appendix"}
+                pages = document_pages
             elif group == "line_spacing":
                 pages = {page for page in paragraph_pages if page_kinds[page] != "appendix"}
             elif group == "numbering":
@@ -65,12 +85,27 @@ def record_from_metadata(metadata: dict, build_dir: Path) -> dict:
                 raise ValueError(f"Unsupported mutation category: {group}")
             if not pages:
                 raise ValueError(f"Mutation {violation_id} has no affected pages")
-            error.update(scope="page", pages=sorted(pages))
+            if violation_id in {"margin.top.too_large", "margin.bottom.too_large"}:
+                # Maximum vertical margins describe the inferred document frame,
+                # not every short page or chapter opening individually.
+                error["scope"] = "document"
+            else:
+                if group == "margin":
+                    pages = observable_margin_pages(violation_id, pages, rendered, rules)
+                elif group == "line_spacing":
+                    pages = observable_spacing_pages(pages, rendered, rules)
+                if not pages:
+                    raise ValueError(f"Mutation {violation_id} has no observable pages")
+                if pages == document_pages:
+                    error["scope"] = "document"
+                else:
+                    error.update(scope="page", pages=sorted(pages))
         errors.append(error)
     return {"document_id": metadata["id"], "errors": errors}
 
 
 def write_yaml(path: Path, records: list[dict]) -> None:
-    """Write ground truth in generation order with sorted physical-page lists."""
+    """Write ground truth with sorted, inline physical-page lists."""
     with path.open("w", encoding="utf-8") as stream:
-        yaml.safe_dump(records, stream, allow_unicode=True, sort_keys=False)
+        yaml.dump(records, stream, Dumper=GroundTruthDumper, allow_unicode=True,
+                  sort_keys=False, width=float("inf"))

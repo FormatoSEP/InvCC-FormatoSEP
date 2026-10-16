@@ -1,0 +1,26 @@
+= Corpus comparator
+
+Compare ground-truth error IDs, physical pages and decisions against a verifier
+YAML report. Neither the generator nor the verifier needs to be installed.
+
+== Setup
+
+Run from this directory:
+
+[source,shell]
+----
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+----
+
+== Usage
+
+[source,shell]
+----
+python main.py ../corpus-generator/output/corpus/ground_truth.yaml ../corpus-generator/output/corpus/verification-results.out.yaml comparison.out.yaml
+----
+
+All paths may be absolute or relative to the current directory. The command prints
+a summary and writes a YAML report with differences and inconclusive checks.
+It exits with status `1` if IDs, pages or decisions differ; otherwise, `0`.

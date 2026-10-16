@@ -52,12 +52,15 @@ def is_page_number_at_edge(
     x0, y0, x1, y1 = bounding_box
     center = (x0 + x1) / 2
     is_number = re.fullmatch(r"\d+|[ivxlcdm]+", text, re.IGNORECASE)
+    # A cover year is content, even when centered near the bottom edge.
+    if page.number <= 2 and re.fullmatch(r"[1-9]\d{3}", text):
+        return False
     is_centered = abs(center - page.width / 2) < page.width * 0.1
     is_near_bottom = y0 > page.height * 0.75
-    is_near_top_right = y1 < page.height * 0.25 and x1 > page.width * 0.7
+    is_near_top = y1 < page.height * 0.15
     return bool(
         is_number
-        and ((is_centered and is_near_bottom) or is_near_top_right)
+        and ((is_centered and is_near_bottom) or is_near_top)
     )
 
 
@@ -80,7 +83,7 @@ def is_page_number_line(line: TextLine, page: Page) -> bool:
 def detect_running_headers(
     document: Document, top_margin_cm: float
 ) -> set[int]:
-    """Return identities of repeated text blocks in the header region."""
+    """Find recurring header text, not merely blocks sharing a top position."""
 
     top_limit = top_margin_cm * POINTS_PER_CM
     max_height = MAX_RUNNING_HEADER_HEIGHT_CM * POINTS_PER_CM
@@ -102,9 +105,17 @@ def detect_running_headers(
 
     running_headers: set[int] = set()
     for group in groups:
-        page_numbers = {page_number for page_number, _ in group}
-        if len(page_numbers) >= MIN_RUNNING_HEADER_PAGES:
-            running_headers.update(id(block) for _, block in group)
+        text_pages: dict[str, set[int]] = {}
+        for page_number, block in group:
+            for line in block.lines:
+                text = re.sub(r"\d+", "#", line.text.strip().casefold())
+                if not re.search(r"[^\W\d_]", text):
+                    continue
+                text_pages.setdefault(text, set()).add(page_number)
+        for _, block in group:
+            if any(len(text_pages.get(re.sub(r"\d+", "#", line.text.strip().casefold()), set()))
+                   >= MIN_RUNNING_HEADER_PAGES for line in block.lines):
+                running_headers.add(id(block))
 
     return running_headers
 

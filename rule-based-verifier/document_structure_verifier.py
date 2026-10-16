@@ -177,14 +177,27 @@ def verify_ordered_sections(
             )
 
 
-def document_before_appendices(document: Document, rule: dict[str, Any]) -> Document:
-    """Keep the thesis through its final sections, excluding appendix content."""
+def document_without_appendices(document: Document, rule: dict[str, Any]) -> Document:
+    """Exclude appendix spans, retaining recognized thesis sections after them."""
 
-    pages = [number for section in rule["final_sections"] if section["id"] == "appendices"
-             for number in find_section_pages(document, section["patterns"], 1, len(document.pages))]
-    if not pages:
+    last_page = max((page.number for page in document.pages), default=0)
+    starts = {section["id"]: find_section_pages(document, section["patterns"], 1, last_page)
+              for section in rule["final_sections"]}
+    appendix_starts = starts.get("appendices", [])
+    if not appendix_starts:
         return document
-    return Document([page for page in document.pages if page.number < min(pages)],
+
+    boundaries = {page for key, pages in starts.items() if key != "appendices" for page in pages}
+    patterns = [section["patterns"] for section in rule["presentation_sections"]]
+    patterns.extend([rule["main_content_markers"], rule["body"]["introduction_patterns"],
+                     rule["body"]["conclusions_patterns"]])
+    for section_patterns in patterns:
+        boundaries.update(find_section_pages(document, section_patterns, 1, last_page))
+    excluded = set()
+    for start in appendix_starts:
+        end = min((page for page in boundaries if page > start), default=last_page + 1)
+        excluded.update(range(start, end))
+    return Document([page for page in document.pages if page.number not in excluded],
                     document.outline, document.page_labels)
 
 
@@ -371,7 +384,7 @@ def verify_thesis_structure(
     presentation_start = title_page_number + int(title_page_is_valid)
     presentation_end = main_content_start_page - 1
     content_evidence = detect_conditional_content(
-        document_before_appendices(document, rule),
+        document_without_appendices(document, rule),
         rule["presentation_sections"],
         main_content_start_page,
     )

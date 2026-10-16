@@ -116,9 +116,9 @@ def verify_line_spacing(
     start_page: int,
     end_page: int,
 ) -> VerificationResult:
-    """Verify that enough body-text groups use an allowed line spacing."""
+    """Assess body spacing globally and localize failing groups by page."""
 
-    group_ratios: list[float] = []
+    page_ratios: dict[int, list[float]] = {}
     total_line_pairs = 0
 
     for page in document.pages:
@@ -127,7 +127,7 @@ def verify_line_spacing(
 
         for group in page_spacing_groups(page, rule):
             total_line_pairs += len(group)
-            group_ratios.append(statistics.median(group))
+            page_ratios.setdefault(page.number, []).append(statistics.median(group))
 
     minimum_line_pairs = int(rule["minimum_line_pairs"])
     if total_line_pairs < minimum_line_pairs:
@@ -144,6 +144,7 @@ def verify_line_spacing(
 
     allowed_factors = [float(value) for value in rule["allowed_factors"]]
     tolerance = float(rule["tolerance"])
+    group_ratios = [ratio for ratios in page_ratios.values() for ratio in ratios]
     compliant_groups = sum(
         is_allowed_spacing(ratio, allowed_factors, tolerance)
         for ratio in group_ratios
@@ -154,32 +155,32 @@ def verify_line_spacing(
     if compliance_ratio >= minimum_compliance:
         return VerificationResult([])
 
-    measured_median = statistics.median(group_ratios)
     allowed_text = " or ".join(f"{value:.1f}" for value in allowed_factors)
-    noncompliant = [
-        ratio for ratio in group_ratios
-        if not is_allowed_spacing(ratio, allowed_factors, tolerance)
-    ]
-    violation_id = None
-    if all(ratio < min(allowed_factors) - tolerance for ratio in noncompliant):
-        violation_id = "line_spacing.too_small"
-    elif all(ratio > max(allowed_factors) + tolerance for ratio in noncompliant):
-        violation_id = "line_spacing.too_large"
-    return VerificationResult(
-        [
-            Violation(
-                None,
-                "line_spacing",
-                (
-                    f"Only {compliance_ratio:.0%} of body text groups use "
-                    f"{allowed_text} line spacing; minimum is "
-                    f"{minimum_compliance:.0%}. Median measured factor is "
-                    f"{measured_median:.2f}"
-                ),
-                violation_id=violation_id,
-            )
-        ]
-    )
+    violations = []
+    for page_number, ratios in page_ratios.items():
+        noncompliant = [ratio for ratio in ratios
+                        if not is_allowed_spacing(ratio, allowed_factors, tolerance)]
+        if not noncompliant:
+            continue
+        violation_id = spacing_violation_id(noncompliant, allowed_factors, tolerance)
+        violations.append(Violation(
+            page_number, "line_spacing",
+            f"Body text on this page has noncompliant line spacing "
+            f"(median factor {statistics.median(noncompliant):.2f}); expected {allowed_text}. "
+            f"Document compliance is {compliance_ratio:.0%}; minimum is {minimum_compliance:.0%}",
+            violation_id=violation_id,
+        ))
+    return VerificationResult(violations)
+
+
+def spacing_violation_id(ratios: list[float], allowed: list[float], tolerance: float) -> str | None:
+    """Classify measured noncompliant spacing without inventing a mixed-error ID."""
+
+    if all(ratio < min(allowed) - tolerance for ratio in ratios):
+        return "line_spacing.too_small"
+    if all(ratio > max(allowed) + tolerance for ratio in ratios):
+        return "line_spacing.too_large"
+    return None
 
 
 def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> VerificationResult:
@@ -214,7 +215,11 @@ def verify_document_spacing(document: Document, ranges: dict, rule: dict) -> Ver
             is_single = (1.0 in allowed and abs(factor - 1.0)
                          <= rule.get("single_spacing_tolerance", rule["tolerance"]))
             if not is_single and not is_allowed_spacing(factor, allowed, rule["tolerance"]):
-                violations.append(Violation(page.number, "line_spacing", f"Measured line-spacing factor {factor:.2f}; allowed factors are {allowed}"))
+                violations.append(Violation(
+                    page.number, "line_spacing",
+                    f"Measured line-spacing factor {factor:.2f}; allowed factors are {allowed}",
+                    violation_id=spacing_violation_id([factor], allowed, rule["tolerance"]),
+                ))
             elif page.number not in abstract_pages:
                 factors.append(min(allowed, key=lambda value: abs(value - factor)))
     if pair_count < rule["minimum_line_pairs"]:

@@ -78,7 +78,7 @@ def generate_corpus(
             )
             success, log = compile_thesis(document_dir, output_pdf)
             if success:
-                ground_truth_records.append(record_from_metadata(spec, document_dir / ".build"))
+                ground_truth_records.append(record_from_metadata(spec, document_dir / ".build", output_pdf, rules))
 
         if success:
             print(f"[{position}/{total}] {spec['id']}: OK", flush=True)

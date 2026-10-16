@@ -29,9 +29,12 @@ Without a seed, each run makes a new random selection.
 
 Each run replaces `output/corpus/` with PDFs and `ground_truth.yaml`.
 Errors contain `id` and `scope`. Page-scoped errors include `pages`: physical PDF
-pages starting at 1, recorded during compilation. Document-scoped errors omit
-`pages`; valid documents have `errors: []`. Appendix pages are excluded.
-Page annotations identify where a mutation was applied, not a guarantee that its
-effect is observable on every listed page.
+pages starting at 1 where an infringement is observable (for example, `pages: [2, 3]`).
+Errors affecting all applicable pages use document scope and omit `pages`, as do
+document-level requirements. Valid documents have `errors: []`.
+Appendix pages are excluded.
+
+Use link:../corpus-comparator/README.adoc[the corpus comparator] to compare a
+verifier report against the generated ground truth.
 
 Uses link:../sep-regulation.yaml[shared rules] and link:../errors.yaml[noncompliance codes]. Implemented mutations are in link:mutations.py[mutations.py].

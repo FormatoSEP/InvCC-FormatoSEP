@@ -3,7 +3,7 @@
 import re
 
 from document_structure_verifier import (
-    caption_details, document_before_appendices, find_section_pages,
+    caption_details, document_without_appendices, find_section_pages,
 )
 from models import Document, VerificationResult, Violation
 from page_numbering_verifier import find_number_candidates, is_in_number_region, to_roman
@@ -129,7 +129,7 @@ def verify_indexes(document: Document, ranges: dict, structure: dict) -> Verific
                                and number.casefold() == label.casefold() for entry, label in entries):
                         violations.append(Violation(start, "document_structure", f"Contents must list {title!r} with page {number}"))
 
-    caption_document = document_before_appendices(document, structure)
+    caption_document = document_without_appendices(document, structure)
     for section in structure["presentation_sections"]:
         if not section.get("page_references") or not section["id"].startswith("list_of_"):
             continue

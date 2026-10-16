@@ -5,6 +5,7 @@ Research comparing rule-based and learning-based verification of University of C
 == Projects
 
 * link:corpus-generator/README.adoc[Corpus generator]: creates synthetic theses and ground truth.
+* link:corpus-comparator/README.adoc[Corpus comparator]: compares ground truth with verifier results.
 * link:rule-based-verifier/README.adoc[Rule-based verifier]: checks thesis PDFs against the guidelines.
 * Learning-based verifier: not implemented yet.
 
