@@ -33,6 +33,7 @@ def prepare_output_directory(output_dir: Path) -> None:
             Path.home().resolve(),
             PROJECT_ROOT.resolve(),
         }
+        protected.update(PROJECT_ROOT.resolve().parents)
         if resolved in protected:
             raise RuntimeError(f"refusing to remove protected directory: {resolved}")
         shutil.rmtree(output_dir)
