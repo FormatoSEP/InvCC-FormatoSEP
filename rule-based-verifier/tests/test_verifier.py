@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from document_structure_verifier import verify_thesis_structure
-from models import Document, Page
+from models import Document, OutlineEntry, Page, PageLabel
 from verifier import verify_document
 from fixtures import block, line, prose_page, rules, thesis_document
 
@@ -138,3 +138,75 @@ class VerifierTests(unittest.TestCase):
         before = deepcopy((document, selected))
         self.assertEqual(verify_document(document, selected), verify_document(document, selected))
         self.assertEqual((document, selected), before)
+
+    def test_multiple_cover_candidates_make_numbering_inconclusive(self):
+        """Ambiguous covers must not silently choose which page number to exempt."""
+        document = thesis_document()
+        document.pages[1].text_blocks.extend(deepcopy(document.pages[0].text_blocks))
+        selected = {key: rules()[key] for key in ("document_structure", "page_numbering")}
+        result = verify_document(document, selected)
+        findings = [item for item in result.uncertainties if item.rule == "page_numbering"]
+        self.assertEqual(len(findings), 1)
+        self.assertIn("varias posibles portadas", findings[0].message)
+        self.assertFalse(any(item.rule == "page_numbering" for item in result.violations))
+
+    def test_numbering_is_inconclusive_when_body_precedes_presentation(self):
+        """A known body boundary cannot resolve numbering for misordered thesis parts."""
+        document = thesis_document()
+        document.pages = document.pages[5:8] + document.pages[:5] + document.pages[8:]
+        mapping = {old: new for new, old in enumerate((6, 7, 8, 1, 2, 3, 4, 5, 9), 1)}
+        for page in document.pages:
+            page.number = mapping[page.number]
+        for entry in document.outline:
+            entry.page_number = mapping[entry.page_number]
+        document.page_labels = [PageLabel(1, "D", 1, "")]
+        selected = {key: rules()[key] for key in ("document_structure", "page_numbering")}
+        result = verify_document(document, selected)
+        self.assertIn("structure.order.wrong", [item.violation_id for item in result.violations])
+        findings = [item for item in result.uncertainties if item.rule == "page_numbering"]
+        self.assertEqual(len(findings), 1)
+        self.assertIn("fuera de orden", findings[0].message)
+
+    def test_unique_bookmark_still_allows_spacing_when_page_labels_conflict(self):
+        """A numbering conflict does not hide measurable body spacing at a unique bookmark."""
+        document = thesis_document()
+        document.page_labels = [PageLabel(1, "r", 1, ""), PageLabel(7, "D", 1, "")]
+        document.pages[5].text_blocks.extend(prose_page(6, factor=1.0, top=450).text_blocks)
+        selected = {key: rules()[key] for key in ("document_structure", "line_spacing")}
+        result = verify_document(document, selected)
+        self.assertTrue(any(item.rule == "document_structure" for item in result.uncertainties))
+        self.assertIn((6, "line_spacing.too_small"), [(item.page_number, item.violation_id) for item in result.violations])
+
+    def test_multiple_body_bookmarks_do_not_guess_spacing_start(self):
+        """Two possible body starts require review even if paragraphs are measurable."""
+        document = thesis_document()
+        document.page_labels = []
+        document.outline.append(OutlineEntry(1, "Introducción", 7))
+        selected = {key: rules()[key] for key in ("document_structure", "line_spacing")}
+        result = verify_document(document, selected)
+        self.assertTrue(any(item.rule == "line_spacing" for item in result.uncertainties))
+        self.assertFalse(any(item.rule == "line_spacing" for item in result.violations))
+
+    def test_whole_document_spacing_does_not_require_body_boundary(self):
+        """A whole-document rule can measure prose without a structure rule."""
+        selected = {"line_spacing": rules("sep-guide")["line_spacing"]}
+        result = verify_document(Document([prose_page(factor=1.0)]), selected)
+        self.assertIn("line_spacing.too_small", [item.violation_id for item in result.violations])
+        self.assertEqual(result.uncertainties, [])
+
+    def test_whole_document_spacing_exempts_cover_after_optional_blank_page(self):
+        """The shifted title page remains excluded from whole-document spacing checks."""
+        document = thesis_document()
+        document.pages[0].text_blocks.extend(prose_page(factor=1.0, top=400).text_blocks)
+        for page in document.pages:
+            page.number += 1
+        for entry in document.outline:
+            entry.page_number += 1
+        for label in document.page_labels:
+            label.start_page += 1
+        document.pages.insert(0, Page(1, 612, 792, [], is_blank=True))
+        selected = {key: rules("sep-guide")[key] for key in ("document_structure", "line_spacing")}
+        selected["document_structure"]["title_page"]["allow_preceding_blank_page"] = True
+        result = verify_document(document, selected)
+        self.assertFalse(any(item.rule == "line_spacing" and item.page_number == 2
+                             for item in result.violations + result.uncertainties))

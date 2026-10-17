@@ -13,6 +13,35 @@ from fixtures import block, line, numbered_page, rules, thesis_document
 class StructureTests(unittest.TestCase):
     """Expected sections and optional content follow the selected rule properties."""
 
+    def test_ordered_cover_without_identifiable_page_is_inconclusive(self):
+        """An empty document cannot fail a text-order comparison that cannot be performed."""
+        result = verify_structure_properties(Document([]), rules("sep-guide")["document_structure"])
+        self.assertTrue(any("orden de su texto" in item.message for item in result.uncertainties))
+
+    def test_cover_text_order_can_be_checked_after_optional_blank_page(self):
+        """An allowed blank sheet shifts the ordered-cover check rather than failing it."""
+        document = Document([Page(1, 612, 792, [], is_blank=True),
+                             Page(2, 612, 792, deepcopy(thesis_document().pages[0].text_blocks))])
+        rule = rules("sep-guide")["document_structure"]
+        rule["title_page"]["allow_preceding_blank_page"] = True
+        result = verify_structure_properties(document, rule)
+        self.assertFalse(any("fuera de orden" in item.message for item in result.violations))
+        self.assertFalse(any("orden de su texto" in item.message for item in result.uncertainties))
+
+    def test_configured_heading_order_rejects_only_reversed_sequence(self):
+        """Heading-order constraints are enforced only when the rule requests them."""
+        document = thesis_document()
+        document.pages[1].text_blocks.append(block(line("Primer apartado", y=200)))
+        document.pages[2].text_blocks.append(block(line("Segundo apartado", y=200)))
+        rule = rules()["document_structure"]
+        section = rule["presentation_sections"][0]
+        section["heading_order"] = ["^Primer apartado$", "^Segundo apartado$"]
+        self.assertTrue(verify_structure_properties(document, rule).passed)
+        section["heading_order"].reverse()
+        result = verify_structure_properties(document, rule)
+        self.assertEqual(len(result.violations), 1)
+        self.assertIn("fuera de orden", result.violations[0].message)
+
     def test_complete_regulation_structure_passes(self) -> None:
         """A hand-written title, presentation, body and final part satisfy regulation."""
 
