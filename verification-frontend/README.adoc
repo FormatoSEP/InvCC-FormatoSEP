@@ -36,7 +36,21 @@ column heading to alternate between ascending and descending order.
 The verifier does not enumerate successful internal checks: green categories mean
 “no findings reported”, not an independent certification of every requirement.
 
-Run the local proxy tests with `python3 -m unittest discover -s tests -v`.
+== Tests
+
+Run the proxy tests with `python3 -m unittest discover -s tests -v`.
+Browser tests require Node.js 20 or later and Python 3:
+
+[source,shell]
+----
+npm ci
+npx playwright install chromium
+npm test
+----
+
+Tests start their own local server and simulate the API and CAPTCHA; no backend
+or provider keys are needed. Set `TEST_FRONTEND_PORT` to change the test port.
+To use an installed Chrome instead, run `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm test`.
 
 == Drupal integration
 

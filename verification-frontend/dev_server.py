@@ -42,7 +42,12 @@ class FrontendHandler(BaseHTTPRequestHandler):
         if len(token) < 32 or token.startswith("replace-"):
             self.error_json(503, "El proxy no está configurado.")
             return
-        upstream = urlsplit(os.environ.get("API_BASE_URL", "http://127.0.0.1:8000"))
+        try:
+            upstream = urlsplit(os.environ.get("API_BASE_URL", "http://127.0.0.1:8000"))
+            upstream_port = upstream.port
+        except ValueError:
+            self.error_json(503, "El proxy no está configurado.")
+            return
         if upstream.scheme not in ("http", "https") or not upstream.hostname or upstream.username or upstream.password:
             self.error_json(503, "El proxy no está configurado.")
             return
@@ -75,7 +80,7 @@ class FrontendHandler(BaseHTTPRequestHandler):
                 return
             headers["Content-Type"] = content_type
         connection_type = http.client.HTTPSConnection if upstream.scheme == "https" else http.client.HTTPConnection
-        connection = connection_type(upstream.hostname, upstream.port, timeout=130)
+        connection = connection_type(upstream.hostname, upstream_port, timeout=130)
         try:
             connection.request(method, upstream.path.rstrip("/") + target, body=body, headers=headers)
             response = connection.getresponse()
