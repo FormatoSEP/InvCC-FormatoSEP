@@ -43,6 +43,9 @@ unauthorized callers 401, oversized uploads 413, and unavailable CAPTCHA 503.
 python -m unittest discover -s tests -v
 ----
 
+Tests use temporary PDFs and simulated CAPTCHA responses; they need no network
+access or running server.
+
 == Production
 
 Use real Turnstile site/secret keys, `APP_ENV=production`, and the public Drupal

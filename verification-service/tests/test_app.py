@@ -10,37 +10,13 @@ from unittest.mock import patch
 
 import yaml
 import requests
-import pymupdf
 
 from app import PROJECT_ROOT, app
+from fixtures import ServiceTestCase
 
 
-class VerificationServiceTests(unittest.TestCase):
+class VerificationServiceTests(ServiceTestCase):
     """Exercise the service with actual PDFs and invalid multipart requests."""
-
-    def setUp(self) -> None:
-        """Create an isolated request client for each test."""
-
-        app.config["TESTING"] = True
-        app.config.update(
-            APP_ENV="production", API_TOKEN="test-integration-token-at-least-32-characters",
-            TURNSTILE_SITE_KEY="unit-test-site", TURNSTILE_SECRET_KEY="unit-test-secret",
-            TURNSTILE_HOSTNAMES={"localhost"},
-        )
-        self.captcha = patch("security.requests.post").start()
-        self.addCleanup(patch.stopall)
-        self.captcha.return_value.json.return_value = {
-            "success": True, "hostname": "localhost", "action": "verify-document",
-        }
-        self.client = app.test_client()
-        self.client.environ_base["HTTP_AUTHORIZATION"] = "Bearer " + app.config["API_TOKEN"]
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.pdf = Path(directory.name) / "sample.pdf"
-        with pymupdf.open() as document:
-            page = document.new_page(width=500, height=700)
-            page.insert_text((100, 100), "Minimal PDF fixture, intentionally missing thesis sections.")
-            document.save(self.pdf)
 
     def test_json_matches_cli_yaml_for_each_ruleset(self) -> None:
         """Both entry points produce identical reports, including inherited rules."""
@@ -129,15 +105,6 @@ class VerificationServiceTests(unittest.TestCase):
             self.assertIn("error", response.get_json())
         finally:
             app.config["MAX_CONTENT_LENGTH"] = previous
-
-    def submission(self, token: str = "valid-token"):
-        """Send a valid PDF through the same HTTP endpoint as the frontend."""
-
-        pdf = self.pdf
-        with pdf.open("rb") as file:
-            return self.client.post("/verify", data={
-                "file": (file, pdf.name), "ruleset": "sep-regulation", "captcha_token": token,
-            })
 
     def test_authentication_cannot_be_bypassed(self) -> None:
         """Calling the API directly requires the private integration credential."""
