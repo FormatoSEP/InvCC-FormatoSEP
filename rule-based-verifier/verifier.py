@@ -16,7 +16,7 @@ from line_spacing_verifier import verify_line_spacing, verify_document_spacing
 from typography_verifier import verify_typography
 from margin_verifier import verify_margins
 from models import Document, VerificationResult, Violation
-from page_numbering_verifier import verify_page_numbering
+from page_numbering_verifier import verify_page_numbering, verify_partial_page_numbering
 from page_size_verifier import verify_page_size
 from structure_detector import detect_main_content_start
 
@@ -108,7 +108,7 @@ def verify_document(
                     "La verificación de la numeración requiere una regla de estructura del documento",
                 )
             )
-        elif boundary.status == "detected":
+        else:
             title_page_identified = title_pages == [
                 expected_title_page(document, structure_rule["title_page"])
             ]
@@ -117,17 +117,8 @@ def verify_document(
                 violation.violation_id == "structure.order.wrong"
                 for violation in structure_violations
             )
-            if title_page_ambiguous:
-                uncertainties.append(Violation(
-                    None, "page_numbering",
-                    "No se pudo verificar la numeración porque hay varias posibles portadas",
-                ))
-            elif not title_page_identified and parts_out_of_order:
-                uncertainties.append(Violation(
-                    None, "page_numbering",
-                    "No se pudo verificar la numeración porque las partes de la tesis están fuera de orden",
-                ))
-            else:
+            if (boundary.status == "detected" and not title_page_ambiguous
+                    and not (not title_page_identified and parts_out_of_order)):
                 result = verify_page_numbering(
                     format_document,
                     page_numbering_rule,
@@ -136,15 +127,25 @@ def verify_document(
                 )
                 violations.extend(result.violations)
                 uncertainties.extend(result.uncertainties)
-
-        else:
-            uncertainties.append(
-                Violation(
-                    None,
-                    "page_numbering",
-                    "No se pudo verificar la numeración porque no se identificó el inicio del cuerpo o la portada",
+            else:
+                ranges = section_ranges(document, structure_rule)
+                preliminary_pages = {number for spans in ranges.values()
+                                     for start, end in spans for number in range(start, end + 1)}
+                main_pages = {page.number for page in format_document.pages
+                              if body_start is not None and page.number >= body_start
+                              and page.number not in preliminary_pages and page.number not in title_pages}
+                result = verify_partial_page_numbering(
+                    format_document, page_numbering_rule, title_pages, preliminary_pages, main_pages,
                 )
-            )
+                violations.extend(result.violations)
+                reason = ("hay varias posibles portadas" if title_page_ambiguous else
+                          "las partes de la tesis están fuera de orden" if parts_out_of_order else
+                          "no se identificó de forma inequívoca el inicio del cuerpo")
+                uncertainties.append(Violation(
+                    None, "page_numbering",
+                    f"No se pudo verificar toda la secuencia de numeración porque {reason}; "
+                    "se mantuvieron las comprobaciones independientes con evidencia suficiente",
+                ))
 
     line_spacing_rule = rules.get("line_spacing")
     if line_spacing_rule is not None and line_spacing_rule.get("scope") == "whole_document":
@@ -155,7 +156,7 @@ def verify_document(
             if (title_page <= len(document.pages) and title_rule.get("allow_preceding_blank_page")
                     and document.pages[title_page - 1].is_blank):
                 title_page += 1
-            ranges["title_page"] = [(title_page, title_page)]
+            ranges["title_page"] = [(number, number) for number in title_pages] or [(title_page, title_page)]
         result = verify_document_spacing(format_document, ranges, line_spacing_rule)
         violations.extend(result.violations)
         uncertainties.extend(result.uncertainties)
@@ -224,8 +225,13 @@ def verify_document(
                 body_end_page,
                 min(misplaced_presentation_pages) - 1,
             )
+        # A recognized cover is not body prose, even when displaced into its range.
+        spacing_document = Document(
+            [page for page in format_document.pages if page.number not in title_pages],
+            format_document.outline, format_document.page_labels,
+        )
         result = verify_line_spacing(
-            format_document,
+            spacing_document,
             line_spacing_rule,
             line_spacing_start_page,
             body_end_page,

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from document_structure_verifier import verify_thesis_structure
 from models import Document, OutlineEntry, Page, PageLabel
 from verifier import verify_document
-from fixtures import block, line, prose_page, rules, thesis_document
+from fixtures import block, line, numbered_page, prose_page, rules, thesis_document
 
 
 class VerifierTests(unittest.TestCase):
@@ -150,8 +150,8 @@ class VerifierTests(unittest.TestCase):
         self.assertIn("varias posibles portadas", findings[0].message)
         self.assertFalse(any(item.rule == "page_numbering" for item in result.violations))
 
-    def test_numbering_is_inconclusive_when_body_precedes_presentation(self):
-        """A known body boundary cannot resolve numbering for misordered thesis parts."""
+    def test_misordered_parts_only_block_sequence_not_number_positions(self):
+        """A displaced presentation does not hide independently known body positions."""
         document = thesis_document()
         document.pages = document.pages[5:8] + document.pages[:5] + document.pages[8:]
         mapping = {old: new for new, old in enumerate((6, 7, 8, 1, 2, 3, 4, 5, 9), 1)}
@@ -160,12 +160,65 @@ class VerifierTests(unittest.TestCase):
         for entry in document.outline:
             entry.page_number = mapping[entry.page_number]
         document.page_labels = [PageLabel(1, "D", 1, "")]
+        for number in (1, 2, 3, 9):
+            document.pages[number - 1].text_blocks[1] = numbered_page(
+                number, str(number), "top_left").text_blocks[0]
         selected = {key: rules()[key] for key in ("document_structure", "page_numbering")}
         result = verify_document(document, selected)
         self.assertIn("structure.order.wrong", [item.violation_id for item in result.violations])
         findings = [item for item in result.uncertainties if item.rule == "page_numbering"]
         self.assertEqual(len(findings), 1)
         self.assertIn("fuera de orden", findings[0].message)
+        self.assertEqual([item.page_number for item in result.violations
+                          if item.violation_id == "numbering.main.wrong_position"], [1, 2, 3, 9])
+        self.assertFalse(any("se esperaba '" in item.message for item in result.violations
+                             if item.rule == "page_numbering"))
+
+    def test_cover_number_is_checked_despite_conflicting_body_boundaries(self):
+        """A unique cover's visible number does not depend on resolving the body start."""
+        document = thesis_document()
+        document.page_labels = [PageLabel(1, "r", 1, ""), PageLabel(7, "D", 1, "")]
+        document.pages[0].text_blocks.extend(numbered_page(1, "i").text_blocks)
+        selected = {key: rules()[key] for key in ("document_structure", "page_numbering")}
+        result = verify_document(document, selected)
+        self.assertIn((1, "numbering.title.visible"), [(item.page_number, item.violation_id)
+                                                     for item in result.violations])
+        self.assertTrue(any(item.rule == "page_numbering" for item in result.uncertainties))
+        self.assertFalse(any(item.violation_id == "numbering.main.wrong_style" for item in result.violations))
+
+    def test_ambiguous_cover_does_not_block_known_body_positions(self):
+        """Do not choose a cover arbitrarily, but still check a known body's number geometry."""
+        document = thesis_document()
+        document.pages[1].text_blocks.extend(deepcopy(document.pages[0].text_blocks))
+        document.pages[5].text_blocks[1] = numbered_page(6, "1", "top_left").text_blocks[0]
+        selected = {key: rules()[key] for key in ("document_structure", "page_numbering")}
+        result = verify_document(document, selected)
+        self.assertIn((6, "numbering.main.wrong_position"), [(item.page_number, item.violation_id)
+                                                           for item in result.violations])
+        self.assertNotIn("numbering.title.visible", [item.violation_id for item in result.violations])
+        self.assertTrue(any("varias posibles portadas" in item.message for item in result.uncertainties))
+
+    def test_displaced_cover_is_not_measured_as_body_prose(self):
+        """A cover before misplaced preliminaries cannot create a spurious small-spacing error."""
+        document = thesis_document()
+        document.pages[0].text_blocks.extend(prose_page(factor=1.25, top=400).text_blocks)
+        document.pages = document.pages[5:8] + document.pages[:5] + document.pages[8:]
+        mapping = {old: new for new, old in enumerate((6, 7, 8, 1, 2, 3, 4, 5, 9), 1)}
+        for page in document.pages:
+            page.number = mapping[page.number]
+        for entry in document.outline:
+            entry.page_number = mapping[entry.page_number]
+        document.page_labels = [PageLabel(1, "D", 1, "")]
+        for number in (1, 2, 3):
+            page = document.pages[number - 1]
+            page.text_blocks = page.text_blocks[:2] + prose_page(number, factor=2.25, top=200).text_blocks
+        for profile in ("sep-regulation", "sep-guide"):
+            with self.subTest(profile=profile):
+                selected = {key: rules(profile)[key] for key in ("document_structure", "line_spacing")}
+                result = verify_document(document, selected)
+                spacing = [(item.page_number, item.violation_id) for item in result.violations if item.rule == "line_spacing"]
+                self.assertNotIn((4, "line_spacing.too_small"), spacing)
+                self.assertTrue(all((number, "line_spacing.too_large") in spacing for number in (1, 2, 3)))
 
     def test_unique_bookmark_still_allows_spacing_when_page_labels_conflict(self):
         """A numbering conflict does not hide measurable body spacing at a unique bookmark."""

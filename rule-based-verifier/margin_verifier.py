@@ -1,6 +1,7 @@
 """Measure page margins while excluding page numbers and running headers."""
 
 import re
+import statistics
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
@@ -269,6 +270,36 @@ def estimate_body_horizontal_margins(
     }
 
 
+def estimate_fragmented_body_margins(
+    page: Page,
+    reference_frames: list[tuple[dict[str, float], float]],
+    excluded_block_ids: set[int] | None = None,
+) -> dict[str, float] | None:
+    """Pool short prose groups only when they corroborate an established page frame."""
+
+    lines = body_text_lines(page, excluded_block_ids, minimum_group_lines=2)
+    if len(lines) < MIN_BODY_LINES:
+        return None
+    margins = {
+        "left": points_to_cm(percentile([line.bounding_box[0] for line in lines], 0.10)),
+        "right": points_to_cm(page.width - percentile([line.bounding_box[2] for line in lines], 0.90)),
+    }
+    for frame, font_size in reference_frames:
+        if not all(abs(margins[side] - frame[side]) <= MARGIN_TOLERANCE_CM
+                   for side in ("left", "right")):
+            continue
+        if not all(line.font_size is not None
+                   and abs(line.font_size - font_size) <= BODY_FONT_SIZE_TOLERANCE for line in lines):
+            continue
+        # Short paragraph endings may stop early, but most lines must reach
+        # the same right edge as already identified body prose.
+        aligned = sum(abs(points_to_cm(page.width - line.bounding_box[2]) - frame["right"])
+                      <= MARGIN_TOLERANCE_CM for line in lines)
+        if aligned / len(lines) >= 0.8:
+            return margins
+    return None
+
+
 def estimate_body_vertical_margins(
     page: Page, excluded_block_ids: set[int] | None = None
 ) -> dict[str, float] | None:
@@ -394,6 +425,19 @@ def verify_margins(
         body_margins,
         float(layout_rule["symmetry_tolerance"]),
     )
+    # Only original long-group pages establish references; short groups cannot
+    # bootstrap one another or alter the inferred binding layout.
+    reference_frames = [
+        (body_margins[page.number], statistics.median(
+            line.font_size for line in body_text_lines(page, running_headers)
+            if line.font_size is not None))
+        for page in document.pages if page.number in body_margins
+    ]
+    for page in document.pages:
+        if page.number not in body_margins:
+            margins = estimate_fragmented_body_margins(page, reference_frames, running_headers)
+            if margins is not None:
+                body_margins[page.number] = margins
     allowed_modes = set(layout_rule["allowed_modes"])
 
     if layout.mode not in allowed_modes:

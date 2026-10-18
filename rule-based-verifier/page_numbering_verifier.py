@@ -303,6 +303,45 @@ def verify_main_position(
         )
 
 
+def verify_title_number(page: Page, violations: list[Violation]) -> None:
+    """Check a recognized cover independently of body boundaries and sequence."""
+
+    if any(line.text.strip().lower() in {"i", "1"} for line in find_number_candidates(page)):
+        violations.append(Violation(
+            page.number, "page_numbering", "La portada no debe mostrar su número de página",
+            violation_id="numbering.title.visible",
+        ))
+
+
+def verify_partial_page_numbering(
+    document: Document,
+    rule: dict[str, Any],
+    title_pages: list[int],
+    preliminary_pages: set[int],
+    main_pages: set[int],
+) -> VerificationResult:
+    """Check identified pages without assuming a sequence through misordered parts."""
+
+    violations: list[Violation] = []
+    for page in document.pages:
+        if page.number in title_pages:
+            if len(title_pages) == 1:
+                verify_title_number(page, violations)
+            continue
+        if page.number in preliminary_pages:
+            part, position_check = "preliminary", verify_preliminary_position
+            part_rule = rule["preliminary_pages"]
+        elif page.number in main_pages:
+            part, position_check = "main", verify_main_position
+            part_rule = rule["main_content"]
+        else:
+            continue
+        number = select_candidate(page, None, part_rule["style"], violations, part)
+        if number is not None:
+            position_check(page, number, part_rule, violations)
+    return VerificationResult(violations)
+
+
 def verify_page_numbering(
     document: Document,
     rule: dict[str, Any],
@@ -335,20 +374,7 @@ def verify_page_numbering(
             continue
 
         if page.number == title_page and title_page_identified:
-            visible_title_numbers = [
-                line
-                for line in find_number_candidates(page)
-                if line.text.strip().lower() in {"i", "1"}
-            ]
-            if visible_title_numbers:
-                violations.append(
-                    Violation(
-                        page.number,
-                        "page_numbering",
-                        "La portada no debe mostrar su número de página",
-                        violation_id="numbering.title.visible",
-                    )
-                )
+            verify_title_number(page, violations)
             continue
 
         if page.number < main_start:

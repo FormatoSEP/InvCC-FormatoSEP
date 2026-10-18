@@ -9,6 +9,19 @@ from models import Document, Page
 from fixtures import CM, block, frame_page, line, rules
 
 
+def fragmented_page(number=2, left=3.5, right=3.1, counts=(2, 3), size=12, numbered=False):
+    """Place explicit short paragraph groups, separated by gaps larger than line spacing."""
+    blocks = []
+    y = 100
+    for group, count in enumerate(counts):
+        blocks.append(block(*(line(
+            f"{group + 1}. Texto de lista" if numbered else f"Texto del párrafo {group}, renglón {index}.",
+            x=left * CM, right=612 - right * CM, y=y + index * size * 1.5, size=size)
+            for index in range(count))))
+        y += count * size * 1.5 + 60
+    return Page(number, 612, 792, blocks)
+
+
 class MarginTests(unittest.TestCase):
     """Protect physical binding layouts and distinguish whitespace from infringements."""
 
@@ -172,3 +185,73 @@ class MarginTests(unittest.TestCase):
         original = deepcopy(document)
         verify_margins(document, rules()["margin"])
         self.assertEqual(document, original)
+
+    def test_short_paragraphs_share_an_established_excessive_margin(self):
+        """Two short groups can corroborate the frame even with one unfinished final line."""
+        short = fragmented_page()
+        last = short.text_blocks[-1].lines
+        last[-1].bounding_box = (last[-1].bounding_box[0], last[-1].bounding_box[1],
+                                612 - 7 * CM, last[-1].bounding_box[3])
+        short.text_blocks[-1] = block(*last)
+        result = verify_margins(Document([frame_page(1, right=3.1), short]), rules()["margin"])
+        self.assertEqual([v.page_number for v in result.violations
+                          if v.violation_id == "margin.outer.too_large"], [1, 2])
+
+    def test_short_groups_do_not_establish_their_own_frame(self):
+        """Many isolated short paragraphs cannot bootstrap a supposedly reliable frame."""
+        result = verify_margins(Document([fragmented_page(1), fragmented_page(2)]), rules()["margin"])
+        self.assertFalse(any(v.violation_id == "margin.outer.too_large" for v in result.violations))
+        self.assertTrue(result.uncertainties)
+
+    def test_fragmented_content_with_too_few_lines_is_not_promoted(self):
+        """The fallback preserves the five-line evidence minimum."""
+        result = verify_margins(Document([frame_page(1, right=3.1), fragmented_page(counts=(2, 2))]), rules()["margin"])
+        self.assertEqual([v.page_number for v in result.violations
+                          if v.violation_id == "margin.outer.too_large"], [1])
+
+    def test_indented_quotes_do_not_redefine_the_body_frame(self):
+        """Short quotes with a narrower frame are not evidence of excessive page margins."""
+        for left, right in ((4.2, 3.1), (4.2, 4.0), (3.5, 4.0)):
+            with self.subTest(left=left, right=right):
+                result = verify_margins(Document([frame_page(1, right=3.1),
+                    fragmented_page(left=left, right=right)]), rules()["margin"])
+                self.assertFalse(any(v.page_number == 2 and v.violation_id == "margin.outer.too_large"
+                                     for v in result.violations))
+
+    def test_repeated_large_headings_do_not_supply_prose_evidence(self):
+        """Matching edges alone do not make larger-font headings body prose."""
+        result = verify_margins(Document([frame_page(1, right=3.1),
+            fragmented_page(size=18)]), rules()["margin"])
+        self.assertFalse(any(v.page_number == 2 and v.violation_id == "margin.outer.too_large"
+                             for v in result.violations))
+
+    def test_numbered_lists_are_not_pooled_as_short_paragraphs(self):
+        """Existing list exclusions remain active in the fallback path."""
+        result = verify_margins(Document([frame_page(1, right=3.1),
+            fragmented_page(numbered=True)]), rules()["margin"])
+        self.assertFalse(any(v.page_number == 2 and v.violation_id == "margin.outer.too_large"
+                             for v in result.violations))
+
+    def test_inconsistent_right_edges_do_not_establish_consensus(self):
+        """A few aligned lines do not turn ragged short groups into a justified frame."""
+        page = fragmented_page(counts=(2, 4))
+        group = page.text_blocks[-1].lines
+        for item in group[:2]:
+            x0, y0, _, y1 = item.bounding_box
+            item.bounding_box = (x0, y0, 612 - 5 * CM, y1)
+        page.text_blocks[-1] = block(*group)
+        result = verify_margins(Document([frame_page(1, right=3.1), page]), rules()["margin"])
+        self.assertFalse(any(v.page_number == 2 and v.violation_id == "margin.outer.too_large"
+                             for v in result.violations))
+
+    def test_fragmented_text_can_match_a_mirrored_frame(self):
+        """References on the corresponding binding side preserve valid alternating margins."""
+        document = Document([frame_page(1), frame_page(2, left=2.5, right=3.5),
+                             fragmented_page(4, left=2.5, right=3.5)])
+        result = verify_margins(document, rules()["margin"])
+        self.assertEqual(result.violations, [])
+
+    def test_valid_short_paragraph_frame_does_not_add_failures(self):
+        """Recovering prose evidence does not make a valid frame fail a margin check."""
+        result = verify_margins(Document([frame_page(1), fragmented_page(right=2.5)]), rules()["margin"])
+        self.assertEqual(result.violations, [])
