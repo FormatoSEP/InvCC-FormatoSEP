@@ -1,0 +1,60 @@
+dataset_role: development
+ruleset: sep-regulation
+ground_truth: analysis-inputs/ground_truth.yaml
+error_catalog: ../errors.yaml
+rules_file: ../sep-regulation.yaml
+corpus_directory: ../corpus-generator/output/corpus
+output: analysis-output
+reports:
+  Rule-based: analysis-inputs/deterministic.out.yaml
+  Learning-based: analysis-inputs/claude.yaml
+
+# Explicit common scope; catalog membership alone does not enable evaluation.
+# Abbreviation-list absence is currently outside the experiment.
+evaluated_codes:
+  - page_size.not_letter
+  - margin.inner.too_small
+  - margin.inner.too_large
+  - margin.outer.too_small
+  - margin.outer.too_large
+  - margin.top.too_small
+  - margin.top.too_large
+  - margin.bottom.too_small
+  - margin.bottom.too_large
+  - line_spacing.too_small
+  - line_spacing.too_large
+  - numbering.title.visible
+  - numbering.preliminary.wrong_style
+  - numbering.preliminary.wrong_position
+  - numbering.main.wrong_position
+  - numbering.main.wrong_style
+  - structure.order.wrong
+  - structure.presentation.order.wrong
+  - structure.presentation.title_page.missing
+  - structure.presentation.dedication_acknowledgments.missing
+  - structure.presentation.approval_page.missing
+  - structure.presentation.table_of_contents.missing
+  - structure.presentation.spanish_abstract.missing
+  - structure.presentation.list_of_tables.missing
+  - structure.presentation.list_of_figures.missing
+  - structure.body.order.wrong
+  - structure.body.introduction.missing
+  - structure.body.development.missing
+  - structure.body.conclusions.missing
+  - structure.final.order.wrong
+  - structure.final.bibliography.missing
+
+# Only needed for uncertainties without a specific code; messages are never parsed.
+uncertainty_categories:
+  page_size: page_size
+  margin: margin
+  line_spacing: line_spacing
+  page_numbering: numbering
+  document_structure: structure
+  pdf_processing: '*'
+category_labels:
+  page_size: Tamaño de página
+  margin: Márgenes
+  line_spacing: Interlineado
+  numbering: Numeración
+  structure: Estructura

@@ -25,6 +25,32 @@ All paths may be absolute or relative to the current directory. The command prin
 a summary and writes a YAML report with differences and inconclusive checks.
 It exits with status `1` if IDs, pages or decisions differ; otherwise, `0`.
 
+== Notebook and charts
+
+For multi-verifier analysis, install the optional dependencies:
+
+[source,shell]
+----
+pip install -r analysis-requirements.txt
+----
+
+Place reports and a ground-truth snapshot in `analysis-inputs/` and edit
+`analysis.yaml`: input paths, common evaluated codes and uncertainty mappings.
+Paths are relative to that configuration file. Confirm that both producers used
+the same PDFs and requirements.
+
+[source,shell]
+----
+jupyter lab analysis.ipynb
+# Or generate the same metrics and figures without opening Jupyter:
+python analysis.py
+----
+
+`analysis-output/` contains metrics, input hashes and figures in PNG, SVG and PDF.
+Inputs and generated outputs are ignored by Git. Undefined metrics remain null;
+abstentions and uncoded findings are preserved separately. The configured corpus
+is a development set, not an independent final evaluation.
+
 == Tests
 
 From this directory, using the same environment:
@@ -34,4 +60,5 @@ From this directory, using the same environment:
 python -m unittest discover -s tests -v
 ----
 
-Tests use temporary YAML files and do not require PDFs, LaTeX or network access.
+Tests need no thesis PDFs, LaTeX or network access. Figure tests run when the
+optional analysis dependencies are installed.

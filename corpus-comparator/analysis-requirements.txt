@@ -1,0 +1,5 @@
+-r requirements.txt
+matplotlib>=3.9,<4
+pandas>=2.2,<4
+jupyterlab>=4,<5
+nbclient>=0.10,<1
