@@ -84,7 +84,9 @@ def code_f1_figure(models, codes):
                       ha="center", va="center", fontsize=9,
                       color="white" if value < .2 or value > .8 else "black")
     fig.colorbar(picture, ax=axis, label="F1", format=PercentFormatter(xmax=1))
-    axis.set_title("F1 por error específico\nOrden descendente por promedio de F1 disponible entre enfoques")
+    order_label = ("Orden descendente por F1" if len(models) == 1 else
+                   "Orden descendente por promedio de F1 disponible entre enfoques")
+    axis.set_title(f"F1 por error específico\n{order_label}")
     return fig
 
 
@@ -108,7 +110,7 @@ def make_figures(evaluation, category_labels=None):
                              squeeze=False, layout="constrained")
     for axis, (name, model) in zip(axes[0], models.items()):
         confusion(axis, model["micro"], name)
-    fig.suptitle("Matriz de confusión general - casos tesis × código y porcentaje por fila")
+    fig.suptitle("Matriz de confusión general\nCasos tesis × código y porcentaje por fila")
     figures["confusion_global"] = fig
 
     fig, ax = plt.subplots(figsize=(11, 4), layout="constrained")
