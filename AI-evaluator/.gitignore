@@ -1,0 +1,18 @@
+# Secretos y variables de entorno
+.env
+.env.*
+!.env.example
+
+# Salidas de evaluación
+sep/out/
+sep/out_v2/
+
+# Corpus y PDFs de prueba
+sep/corpus/
+sep/docs/
+
+# Salidas y caché generadas del generador
+generar_docs/output/
+generar_docs/cache_textos/
+generar_docs/state.json
+
