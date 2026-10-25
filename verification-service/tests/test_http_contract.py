@@ -148,7 +148,7 @@ class ResponseTests(ServiceTestCase):
                 response = self.submission()
                 report = response.get_json()
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(report["schema_version"], "1.0")
+                self.assertEqual(report["schema_version"], "1.2")
                 self.assertEqual(report["summary"], {"total": 1, "passed": int(key == "passed"),
                                                       "failed": int(key == "failed"), "uncertain": int(key == "uncertain")})
                 self.assertEqual(report["documents"][0]["decision"], decision)

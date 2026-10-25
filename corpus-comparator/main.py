@@ -34,6 +34,8 @@ def compare_records(truth: list[dict], report: dict) -> dict:
             elif identifier not in findings:
                 differences.append({**difference, "problem": "missing_error"})
             elif errors[identifier]["scope"] == "document":
+                # A global expected error matches its code even if the verifier
+                # only lists some affected pages or provides no page evidence.
                 matched_errors += 1
             else:
                 page_errors += 1

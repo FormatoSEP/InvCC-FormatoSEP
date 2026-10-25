@@ -50,6 +50,27 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["summary"]["matched_errors"], 1)
         self.assertEqual(result["summary"]["compared_page_errors"], 1)
 
+    def test_global_layout_errors_accept_any_or_no_pages(self) -> None:
+        """A global margin, size or spacing error only requires the matching code."""
+        for code in (INNER, "page_size.not_letter", "line_spacing.too_small"):
+            for pages in ((), (None,), (1,), (1, 3), (None, 2)):
+                with self.subTest(code=code, pages=pages):
+                    result = compare_records(truth(expected_error(code)),
+                                             report(document(violations=[finding(code, pages)])))
+                    self.assertEqual(result["differences"], [])
+                    self.assertEqual(result["summary"]["matched_errors"], 1)
+                    self.assertEqual(result["summary"]["compared_page_errors"], 0)
+
+    def test_page_scoped_layout_errors_still_require_pages(self) -> None:
+        """Empty localization cannot satisfy ground truth listing affected pages."""
+        for code in (INNER, "page_size.not_letter", "line_spacing.too_small"):
+            with self.subTest(code=code):
+                result = compare_records(truth(expected_error(code, (1, 2))),
+                                         report(document(violations=[finding(code, ())])))
+                self.assertEqual(result["summary"]["matched_errors"], 0)
+                self.assertEqual(result["differences"][0]["problem"], "page_mismatch")
+                self.assertEqual(result["differences"][0]["missing_pages"], [1, 2])
+
     def test_page_mismatches_identify_missing_and_extra_pages(self) -> None:
         """Subsets, supersets and disjoint page sets must not count as matches."""
 

@@ -14,7 +14,7 @@ const config = {
 
 /** Build a report with the service's versioned JSON contract. */
 function report(decision = "PASS", violations = [], uncertainties = []) {
-  return { schema_version: "1.0", summary: { total: 1, passed: +(decision === "PASS"),
+  return { schema_version: "1.2", summary: { total: 1, passed: +(decision === "PASS"),
     failed: +(decision === "FAIL"), uncertain: +(decision === "UNCERTAIN") },
   documents: [{ file: "thesis.pdf", decision, violations, uncertainties }] };
 }

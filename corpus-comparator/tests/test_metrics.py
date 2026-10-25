@@ -20,6 +20,22 @@ def evaluation(errors=(), violations=(), uncertainties=(), codes=(A, B), mapping
 class MetricTests(unittest.TestCase):
     """Protect denominators, true negatives and null metrics."""
 
+    def test_current_and_legacy_schema_versions_are_readable(self):
+        """Keep historical reports usable without rewriting their version."""
+        for version in ("1.0", "1.2"):
+            data = report(document())
+            data["schema_version"] = version
+            result = evaluate(truth(), {"test": data}, [A], CATALOG)
+            self.assertEqual(result["models"]["test"]["micro"]["tn"], 1)
+
+    def test_unknown_schema_versions_are_rejected(self):
+        """Do not silently interpret unsupported output formats."""
+        for version in (None, "1.1", "2.0"):
+            data = report(document())
+            data["schema_version"] = version
+            with self.assertRaisesRegex(ValueError, "verification report"):
+                evaluate(truth(), {"test": data}, [A], CATALOG)
+
     def test_all_four_confusion_states(self):
         cases = [((expected_error(A),), (finding(A),), "tp"),
                  ((), (finding(A),), "fp"), ((expected_error(A),), (), "fn"), ((), (), "tn")]
@@ -148,6 +164,40 @@ class LocalizationTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     """Reject incompatible inventories and malformed annotations before scoring."""
+
+    def test_document_layout_errors_accept_partial_or_empty_page_lists(self):
+        """Scope comes from ground truth, not the number of reported pages."""
+        for code in (A, "page_size.not_letter", "line_spacing.too_large"):
+            for pages in ((), (None,), (1,), (1, 4)):
+                with self.subTest(code=code, pages=pages):
+                    data = report(document(violations=[finding(code, pages, rule=code.split('.')[0])]))
+                    result = evaluate(truth(expected_error(code)), {"test": data}, [code], {code: 1})
+                    model = result["models"]["test"]
+                    self.assertEqual(model["micro"]["tp"], 1)
+                    self.assertEqual(model["micro"]["f1"], 1)
+                    self.assertEqual(model["localization"]["expected_cases"], 0)
+
+    def test_empty_page_exception_is_limited_to_expected_global_layout_errors(self):
+        """Other categories, page scope and unexpected codes retain evidence validation."""
+        for code, expected in ((A, truth(expected_error(A, (1,)))),
+                               (A, truth()), (B, truth(expected_error(B)))):
+            data = report(document(violations=[finding(code, ())]))
+            with self.subTest(code=code, expected=expected), self.assertRaisesRegex(ValueError, "nonempty evidence"):
+                evaluate(expected, {"test": data}, [code], CATALOG)
+
+    def test_document_exception_does_not_turn_an_abstention_into_detection(self):
+        """Only confirmed violations may use empty document-level evidence."""
+        data = report(document(uncertainties=[finding(A, ())]))
+        with self.assertRaisesRegex(ValueError, "nonempty evidence"):
+            evaluate(truth(expected_error(A)), {"test": data}, [A], CATALOG)
+
+    def test_document_exception_still_requires_an_evidence_list(self):
+        """Missing or malformed evidence is not an empty page list."""
+        for evidence in (None, {}, ""):
+            violation = finding(A)
+            violation["evidence"] = evidence
+            with self.subTest(evidence=evidence), self.assertRaisesRegex(ValueError, "nonempty evidence"):
+                evaluate(truth(expected_error(A)), {"test": report(document(violations=[violation]))}, [A], CATALOG)
 
     def test_missing_and_extra_documents_are_rejected(self):
         for prediction in (report(), report(document("other"))):

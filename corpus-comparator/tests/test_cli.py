@@ -69,6 +69,18 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue(self.output_path.is_file())
 
+    def test_document_layout_errors_with_empty_pages_exit_successfully(self) -> None:
+        """A matching global layout code does not require localized evidence."""
+        for code in (INNER, "page_size.not_letter", "line_spacing.too_large"):
+            with self.subTest(code=code):
+                self.write_inputs(truth(expected_error(code)),
+                                  report(document(violations=[finding(code, ())])))
+                completed = self.run_comparison()
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                result = yaml.safe_load(self.output_path.read_text())
+                self.assertEqual(result["summary"]["matched_errors"], 1)
+                self.assertEqual(result["differences"], [])
+
     def test_id_mismatch_returns_one_and_writes_report(self) -> None:
         """A failed comparison still produces usable diagnostic output."""
 

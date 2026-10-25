@@ -63,7 +63,7 @@ class ReportingTests(unittest.TestCase):
                      {"file": "bad.pdf", "decision": "FAIL", "violations": [1, 2], "uncertainties": [3]},
                      {"file": "unknown.pdf", "decision": "UNCERTAIN", "violations": [], "uncertainties": [4]}]
         report = build_report(documents)
-        self.assertEqual(report["schema_version"], "1.0")
+        self.assertEqual(report["schema_version"], "1.2")
         self.assertEqual(report["summary"], {"total": 3, "passed": 1, "failed": 1, "uncertain": 1})
         self.assertEqual(report["documents"], documents)
 

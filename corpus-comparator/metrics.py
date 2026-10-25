@@ -62,10 +62,10 @@ def index_truth(truth):
     return result
 
 
-def index_report(report, catalog):
-    """Validate the public report contract, accepting legacy evidence without logical_page."""
-    if not isinstance(report, dict) or report.get("schema_version") != "1.0" or not isinstance(report.get("documents"), list):
-        raise ValueError("Expected a version 1.0 verification report")
+def index_report(report, catalog, optional_page_findings=()):
+    """Validate reports, allowing empty evidence for explicitly global layout errors."""
+    if not isinstance(report, dict) or report.get("schema_version") not in ("1.0", "1.2") or not isinstance(report.get("documents"), list):
+        raise ValueError("Expected a version 1.0 or 1.2 verification report")
     result = {}
     for document in report["documents"]:
         filename = document["file"]
@@ -90,7 +90,8 @@ def index_report(report, catalog):
                     if not isinstance(finding.get(field), str) or not finding[field].strip():
                         raise ValueError(f"Finding requires {field}")
                 evidence = finding.get("evidence")
-                if not isinstance(evidence, list) or not evidence:
+                pages_optional = kind == "violations" and (name, code) in optional_page_findings
+                if not isinstance(evidence, list) or (not evidence and not pages_optional):
                     raise ValueError("Findings require nonempty evidence")
                 for item in evidence:
                     page = item["page"]
@@ -208,9 +209,13 @@ def evaluate(truth, reports, codes, catalog, uncertainty_categories=None):
     unknown = {code for errors in expected.values() for code in errors} - set(catalog)
     if unknown:
         raise ValueError(f"Unknown ground-truth codes: {sorted(unknown)}")
+    optional_page_findings = {
+        (name, code) for name, errors in expected.items() for code, error in errors.items()
+        if error["scope"] == "document" and code.split(".")[0] in {"margin", "page_size", "line_spacing"}
+    }
     models = {}
     for name, report in reports.items():
-        documents = index_report(report, catalog)
+        documents = index_report(report, catalog, optional_page_findings)
         if documents.keys() != expected.keys():
             raise ValueError(f"Document inventory differs for {name}; missing={sorted(expected.keys() - documents.keys())}, "
                              f"unexpected={sorted(documents.keys() - expected.keys())}")

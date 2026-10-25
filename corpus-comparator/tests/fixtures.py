@@ -32,7 +32,7 @@ def report(*documents: dict) -> dict:
     """Build the versioned report without importing verifier code."""
 
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.2",
         "summary": {
             "total": len(documents),
             "passed": sum(item["decision"] == "PASS" for item in documents),
