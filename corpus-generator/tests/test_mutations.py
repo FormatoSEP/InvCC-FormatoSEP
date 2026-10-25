@@ -1,6 +1,7 @@
 """Check exhaustive coverage, seeded selection and isolated mutations."""
 
 from copy import deepcopy
+from collections import Counter
 from itertools import combinations
 import random
 import unittest
@@ -13,19 +14,20 @@ import mutations as m
 class CaseTests(unittest.TestCase):
     """Exercise the case-selection contract without compiling documents."""
 
-    def test_one_valid_case(self):
-        self.assertEqual(m.generate_cases(1, 42).count(()), 1)
+    def test_valid_case_has_the_requested_replication(self):
+        self.assertEqual(m.generate_cases(2, 42).count(()), 2)
 
-    def test_every_single_variant_exactly_once(self):
+    def test_every_single_variant_is_represented(self):
         self.assertCountEqual([case[0] for case in m.generate_cases(1, 42)
                                if len(case) == 1], m.LOW_LEVEL_MUTATION_IDS)
 
-    def test_every_multi_category_subset_exactly_once(self):
+    def test_every_combined_subset_has_equal_replication(self):
         expected = [subset for size in range(2, len(m.ERROR_GROUPS) + 1)
                     for subset in combinations(m.ERROR_GROUPS, size)]
-        actual = [tuple(item.split(".")[0] for item in case)
-                  for case in m.generate_cases(1, 7) if len(case) > 1]
-        self.assertCountEqual(actual, expected)
+        repeat = 2
+        actual = Counter(tuple(item.split(".")[0] for item in case)
+                         for case in m.generate_cases(repeat, 7) if len(case) > 1)
+        self.assertEqual(actual, {subset: repeat for subset in expected})
 
     def test_only_implemented_catalog_ids(self):
         for case in m.generate_cases(1, 11):
@@ -34,19 +36,32 @@ class CaseTests(unittest.TestCase):
                 self.assertIn(identifier, m.LOW_LEVEL_MUTATION_IDS)
 
     def test_seed_reproduces_cases(self):
-        self.assertEqual(m.generate_cases(3, 20), m.generate_cases(3, 20))
+        self.assertEqual(m.generate_cases(2, 20), m.generate_cases(2, 20))
 
     def test_seed_changes_combined_variants(self):
         self.assertNotEqual(m.generate_cases(1, 1), m.generate_cases(1, 2))
 
-    def test_each_repeat_is_a_complete_wave(self):
-        size = len(m.generate_cases(1, 7))
-        cases = m.generate_cases(3, 7)
-        self.assertEqual(len(cases), size * 3)
-        for offset in range(0, len(cases), size):
-            self.assertEqual(cases[offset], ())
-            self.assertCountEqual([c[0] for c in cases[offset:offset + size] if len(c) == 1],
-                                  m.LOW_LEVEL_MUTATION_IDS)
+    def test_counts_follow_exhaustive_wave_size(self):
+        repeat = 2
+        size = 1 + len(m.LOW_LEVEL_MUTATION_IDS) + (2 ** len(m.ERROR_GROUPS) - 1 - len(m.ERROR_GROUPS))
+        self.assertEqual(len(m.generate_cases(repeat, 7)), size * repeat)
+
+    def test_each_wave_covers_all_individual_errors_and_combinations(self):
+        wave_size = len(m.generate_cases(1, 42))
+        cases = m.generate_cases(3, 42)
+        expected_subsets = [subset for size in range(2, len(m.ERROR_GROUPS) + 1)
+                            for subset in combinations(m.ERROR_GROUPS, size)]
+        for offset in range(0, len(cases), wave_size):
+            wave = cases[offset:offset + wave_size]
+            self.assertEqual(wave.count(()), 1)
+            self.assertCountEqual([case[0] for case in wave if len(case) == 1], m.LOW_LEVEL_MUTATION_IDS)
+            self.assertCountEqual([tuple(code.split('.')[0] for code in case)
+                                   for case in wave if len(case) > 1], expected_subsets)
+
+    def test_scenarios_are_not_assigned_in_fixed_order(self):
+        cases = m.generate_cases(1, 42)
+        sizes = [len(case) for case in cases]
+        self.assertNotEqual(sizes, sorted(sizes))
 
     def test_invalid_repeat(self):
         for repeat in (0, -1):
@@ -55,7 +70,7 @@ class CaseTests(unittest.TestCase):
 
     def test_removed_title_cannot_also_have_a_number(self):
         for seed in range(100):
-            for case in m.generate_cases(1, seed):
+            for case in m.generate_cases(2, seed):
                 self.assertFalse({"structure.presentation.title_page.missing",
                                   "numbering.title.visible"}.issubset(case))
 

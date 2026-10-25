@@ -20,6 +20,38 @@ from specification import generate_spec
 class LatexIntegrationTests(unittest.TestCase):
     """Compare actual PDF pages against independently emitted LaTeX traces."""
 
+    def test_long_roman_references_stay_inside_the_right_margin(self):
+        """Reproduce a long Roman reference without importing the verifier."""
+        spec = generate_spec(226, rules(), (
+            "line_spacing.too_large", "numbering.main.wrong_style",
+            "structure.presentation.order.wrong"), seed=0)
+        template = (ROOT / "synthetic_template/thesis_template.tex").read_text()
+        with tempfile.TemporaryDirectory(prefix="generator-roman-references-") as temporary:
+            directory = Path(temporary)
+            (directory / "figures").mkdir()
+            for figure in spec["figures"]:
+                write_synthetic_png(directory / figure["file"], figure["seed"])
+            (directory / "thesis.tex").write_text(render_thesis(template, spec))
+            destination = directory / "result.pdf"
+            success, log = compile_thesis(directory, destination)
+            self.assertTrue(success, log[-4000:])
+            references = []
+            with pymupdf.open(destination) as pdf:
+                for page in pdf:
+                    if not any(title in page.get_text() for title in
+                               ("Índice", "Lista de Ilustraciones y Figuras", "Lista de Tablas")):
+                        continue
+                    for block in page.get_text("dict")["blocks"]:
+                        if block["type"] != 0:
+                            continue
+                        for line in block["lines"]:
+                            text = "".join(span["text"] for span in line["spans"])
+                            if "xviii" in text:
+                                references.append((page.rect.width - line["bbox"][2]) * 2.54 / 72)
+            self.assertTrue(references, "fixture must include a long Roman reference")
+            self.assertTrue(all(distance >= spec["layout"]["margins"]["outer_cm"] - .01
+                                for distance in references), references)
+
     def test_compiled_pdf_and_trace_agree(self):
         spec = generate_spec(1, rules(), ("page_size.not_letter", "numbering.main.wrong_style"))
         template = (ROOT / "synthetic_template/thesis_template.tex").read_text()

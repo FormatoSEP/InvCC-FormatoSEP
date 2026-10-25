@@ -1,8 +1,6 @@
 = Synthetic thesis corpus generator
 
-Each wave includes a valid thesis, every individual error variant, and one thesis
-per combination of multiple error categories. Combined cases use one randomly
-chosen variant per category.
+Generate reproducible thesis PDFs with controlled formatting errors.
 
 == Setup
 
@@ -19,15 +17,40 @@ pip install -r requirements.txt
 
 [source,shell]
 ----
-python3 main.py
-python3 main.py --repeat 2
-python3 main.py --seed 42
+python3 main.py --repeat 2 --seed 42 --output output/evaluation
 ----
 
-Use `--repeat` for additional waves and `--seed` to reproduce variant selection.
-Without a seed, each run makes a new random selection.
+== How documents are selected
 
-Each run replaces `output/corpus/` with PDFs and `ground_truth.yaml`.
+`--repeat R` generates R complete waves (minimum and default: one).
+Each wave contains a document without errors, one document for every active
+individual error, and one document for every subset of two or more categories.
+For each combined case, one specific error is selected randomly per category;
+incompatible combinations are excluded. Disabled mutations are not generated.
+
+With K categories and E active individual errors, a wave contains
+`1 + E + (2^K - 1 - K)` PDFs. Every isolated error appears once per wave.
+Variants in combined cases are not guaranteed to occur equally often, and
+categories with more individual variants contribute more single-error documents.
+
+Document assignments are shuffled within each wave, and each PDF receives separately seeded
+synthetic content using a shared LaTeX template. `--seed` reproduces both content
+and error selection; when omitted, a seed is chosen and saved. Seed and index
+determine content; documents are not copies of a common base.
+
+== Output
+
+`--output` accepts an absolute or relative path (default: `output/corpus/`).
+Existing nonempty directories are rejected, never replaced.
+
+The folder contains PDFs, `ground_truth.yaml`, and `generation.yaml`.
+Generation metadata records the seed, wave count, documents per wave, category
+order and each document's scenario bitmask, replica (wave number), selected errors
+and compilation status.
+In a scenario, `1` means an error is selected for that category; `0` means none.
+The category order is recorded in the same file. Completed annotations are saved
+after each build; any failed compilation makes the command return a nonzero status.
+
 Errors contain `id` and `scope`. Page-scoped errors include `pages`: physical PDF
 pages starting at 1 where an infringement is observable (for example, `pages: [2, 3]`).
 Errors affecting all applicable pages use document scope and omit `pages`, as do

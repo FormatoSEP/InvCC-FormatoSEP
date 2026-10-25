@@ -20,6 +20,19 @@ class SpecificationTests(unittest.TestCase):
         self.assertEqual(first["id"], "thesis_0001")
         self.assertNotEqual(first["chapters"], second["chapters"])
 
+    def test_seed_controls_content_and_is_reproducible(self):
+        first = generate_spec(1, rules(), seed=42)
+        self.assertEqual(first, generate_spec(1, rules(), seed=42))
+        second = generate_spec(1, rules(), seed=43)
+        self.assertEqual(first["id"], second["id"])
+        self.assertNotEqual(first["chapters"], second["chapters"])
+
+    def test_layout_mutation_does_not_reseed_content(self):
+        first = generate_spec(1, rules(), seed=42)
+        changed = generate_spec(1, rules(), ("margin.top.too_small",), seed=42)
+        self.assertEqual(first["chapters"], changed["chapters"])
+        self.assertNotEqual(first["layout"], changed["layout"])
+
     def test_generation_leaves_rules_and_global_rng_unchanged(self):
         config = rules()
         original, state = deepcopy(config), random.getstate()

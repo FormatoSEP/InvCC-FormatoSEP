@@ -103,7 +103,7 @@ ERROR_GROUPS = ("page_size", "margin", "line_spacing", "numbering", "structure")
 
 
 def generate_cases(repeat: int, seed: int | None = None) -> list[tuple[str, ...]]:
-    """Include every single error, then sample variants for multi-category subsets."""
+    """Repeat waves covering every isolated error and multi-category combination."""
     if repeat < 1:
         raise ValueError("repeat must be at least 1")
     rng = random.Random(seed)
@@ -114,20 +114,20 @@ def generate_cases(repeat: int, seed: int | None = None) -> list[tuple[str, ...]
     }
     cases = []
     for _ in range(repeat):
-        cases.append(())
-        cases.extend((identifier,) for identifier in LOW_LEVEL_MUTATION_IDS)
+        wave = [(), *((identifier,) for identifier in LOW_LEVEL_MUTATION_IDS)]
         for size in range(2, len(ERROR_GROUPS) + 1):
             for groups in combinations(ERROR_GROUPS, size):
                 selected = {group: rng.choice(variants[group])
                             for group in groups if group != "numbering"}
                 if "numbering" in groups:
                     candidates = variants["numbering"]
-                    # A removed title page cannot exhibit a visible page number.
                     if selected.get("structure") == "structure.presentation.title_page.missing":
                         candidates = [identifier for identifier in candidates
                                       if identifier != "numbering.title.visible"]
                     selected["numbering"] = rng.choice(candidates)
-                cases.append(tuple(selected[group] for group in groups))
+                wave.append(tuple(selected[group] for group in groups))
+        rng.shuffle(wave)
+        cases.extend(wave)
     return cases
 
 

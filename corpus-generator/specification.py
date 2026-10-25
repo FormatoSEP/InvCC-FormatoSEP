@@ -14,7 +14,6 @@ from mutations import (
     make_valid_layout,
 )
 
-GLOBAL_SEED = 0
 YEAR = 2026
 CHAPTER_RANGE = (3, 5)
 SECTION_RANGE = (2, 4)
@@ -87,9 +86,11 @@ def generate_spec(
     corpus_index: int,
     rules: dict,
     mutation_ids: tuple[str, ...] = (),
+    *,
+    seed: int = 0,
 ) -> dict:
     """Build reproducible thesis content and apply the supplied error variants."""
-    thesis_seed = stable_seed("thesis", GLOBAL_SEED, corpus_index)
+    thesis_seed = stable_seed("thesis", seed, corpus_index)
     content_seed = stable_seed(thesis_seed, "content")
     structure_rng = random.Random(stable_seed(content_seed, "structure"))
     optional_structure_rng = random.Random(
