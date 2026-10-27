@@ -455,19 +455,94 @@ def main():
     all_metrics = []
     metricas_file = out_dir / "metricas.json"
 
+def normalizar_hallazgo_v12(h: dict) -> dict:
+    """Normaliza un finding al Verifier Output Contract v1.2."""
+    violation_id = h.get("violation_id")
+    rule_actual = str(h.get("rule", "")).strip().lower()
+
+    if violation_id and isinstance(violation_id, str):
+        prefix = violation_id.split(".")[0].strip().lower()
+        if prefix == "page_size":
+            rule_cat = "page_size"
+        elif prefix == "margin":
+            rule_cat = "margin"
+        elif prefix == "line_spacing":
+            rule_cat = "line_spacing"
+        elif prefix == "numbering":
+            rule_cat = "page_numbering"
+        elif prefix == "structure":
+            rule_cat = "document_structure"
+        else:
+            rule_cat = "document_structure"
+    else:
+        if "page_size" in rule_actual or "18-05" in rule_actual or "papel" in rule_actual:
+            rule_cat = "page_size"
+        elif "margin" in rule_actual or "18-03" in rule_actual:
+            rule_cat = "margin"
+        elif "line_spacing" in rule_actual or "spacing" in rule_actual or "interlineado" in rule_actual or "18-04" in rule_actual:
+            rule_cat = "line_spacing"
+        elif "numbering" in rule_actual or "paginacion" in rule_actual or "folio" in rule_actual or "18-01" in rule_actual or "18-02" in rule_actual:
+            rule_cat = "page_numbering"
+        else:
+            rule_cat = "document_structure"
+
+    evidence_raw = h.get("evidence", [])
+    evidence_norm = []
+    if isinstance(evidence_raw, list):
+        for ev in evidence_raw:
+            if isinstance(ev, dict):
+                evidence_norm.append({
+                    "page": ev.get("page"),
+                    "logical_page": ev.get("logical_page", None),
+                    "description": ev.get("description", "")
+                })
+
+    return {
+        "rule": rule_cat,
+        "violation_id": h.get("violation_id"),
+        "violation_numeric_id": h.get("violation_numeric_id"),
+        "message": h.get("message", ""),
+        "evidence": evidence_norm
+    }
+
+
+def normalizar_documento_v12(doc: dict, file_name: str) -> dict:
+    """Garantiza que el documento cumpla el Verifier Output Contract v1.2."""
+    viols_raw = doc.get("violations", [])
+    viols = [normalizar_hallazgo_v12(v) for v in viols_raw if isinstance(v, dict)] if isinstance(viols_raw, list) else []
+
+    uncs_raw = doc.get("uncertainties", [])
+    uncs = [normalizar_hallazgo_v12(u) for u in uncs_raw if isinstance(u, dict)] if isinstance(uncs_raw, list) else []
+
+    if viols:
+        decision = "FAIL"
+    elif uncs:
+        decision = "UNCERTAIN"
+    else:
+        decision = "PASS"
+
+    return {
+        "file": file_name,
+        "decision": decision,
+        "violations": viols,
+        "uncertainties": uncs
+    }
+
+
     def guardar_consolidado(docs, out_target):
-        p_count = sum(1 for d in docs if d.get("decision") == "PASS")
-        f_count = sum(1 for d in docs if d.get("decision") == "FAIL")
-        u_count = sum(1 for d in docs if d.get("decision") == "UNCERTAIN")
+        docs_ordenados = sorted(docs, key=lambda x: str(x.get("file", "")))
+        p_count = sum(1 for d in docs_ordenados if d.get("decision") == "PASS")
+        f_count = sum(1 for d in docs_ordenados if d.get("decision") == "FAIL")
+        u_count = sum(1 for d in docs_ordenados if d.get("decision") == "UNCERTAIN")
         data = {
-            "schema_version": "1.0",
+            "schema_version": "1.2",
             "summary": {
-                "total": len(docs),
+                "total": len(docs_ordenados),
                 "passed": p_count,
                 "failed": f_count,
                 "uncertain": u_count
             },
-            "documents": docs
+            "documents": docs_ordenados
         }
         with open(out_target, "w", encoding="utf-8") as f_y:
             yaml.dump(data, f_y, allow_unicode=True, sort_keys=False)
@@ -507,12 +582,14 @@ def main():
                         docs_encontrados = res["documents"]
                     elif "file" in res and "decision" in res:
                         docs_encontrados = [res]
+                    elif "violations" in res or "decision" in res:
+                        docs_encontrados = [res]
 
                 if docs_encontrados:
-                    for doc in docs_encontrados:
-                        doc["file"] = pdf_file.name
+                    for raw_doc in docs_encontrados:
+                        doc = normalizar_documento_v12(raw_doc, pdf_file.name)
                         all_documents.append(doc)
-                        decision = doc.get("decision", "N/A")
+                        decision = doc["decision"]
                         print(f"[{decision}] ({file_elapsed}s)", flush=True)
 
                         # Guardar copia individual en out/<nombre_pdf>.json
@@ -540,16 +617,16 @@ def main():
                         }
                         all_metrics.append(metric_entry)
                 else:
-                    doc_fallback = {"file": pdf_file.name, "decision": "UNKNOWN", "raw": res}
-                    all_documents.append(doc_fallback)
-                    print(f"[UNKNOWN] ({file_elapsed}s)", flush=True)
+                    doc = normalizar_documento_v12({"file": pdf_file.name, "decision": "UNKNOWN"}, pdf_file.name)
+                    all_documents.append(doc)
+                    print(f"[{doc['decision']}] ({file_elapsed}s)", flush=True)
                     all_metrics.append({
                         "archivo": pdf_file.name,
                         "paginas": paginas_pdf,
                         "tamano_kb": tamano_kb,
                         "tiempo_segundos": file_elapsed,
                         "tiempo_formateado": formatear_duracion(file_elapsed),
-                        "decision": "UNKNOWN",
+                        "decision": doc["decision"],
                         "total_violaciones": 0,
                         "reglas_violadas": [],
                         "violaciones_detectadas": [],
@@ -570,11 +647,17 @@ def main():
                     "violations": [],
                     "uncertainties": [
                         {
-                            "rule": "SEP-SYSTEM",
+                            "rule": "document_structure",
                             "violation_id": None,
                             "violation_numeric_id": None,
                             "message": f"Error durante la evaluación: {str(e)}",
-                            "evidence": []
+                            "evidence": [
+                                {
+                                    "page": None,
+                                    "logical_page": None,
+                                    "description": f"Excepción en ejecución: {str(e)}"
+                                }
+                            ]
                         }
                     ]
                 }

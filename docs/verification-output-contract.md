@@ -3,7 +3,7 @@
 ## Structure
 
 ```yaml
-schema_version: "1.0"
+schema_version: "1.2"
 
 summary:
   total: 3
@@ -89,11 +89,35 @@ Entries in both lists have the same structure:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `rule` | Nonempty string | Identifier of the rule being evaluated. |
+| `rule` | String enum | Required category: one of the five values listed below. |
 | `violation_id` | Nonempty string or `null` | Textual noncompliance code; `null` when no specific code is assigned. |
 | `violation_numeric_id` | Positive integer or `null` | Numeric ID resolved from `errors.yaml`; `null` when the textual code is absent or not cataloged. |
 | `message` | Nonempty string | Human-readable summary of the finding. |
 | `evidence` | Nonempty list | Observations supporting the finding or explaining the uncertainty. |
+
+#### Rule categories
+
+For both `violations` and `uncertainties`, `rule` must be exactly one of:
+
+| `rule` | Category | Catalog code prefix |
+| --- | --- | --- |
+| `page_size` | Page size | `page_size` |
+| `margin` | Margins | `margin` |
+| `line_spacing` | Line spacing | `line_spacing` |
+| `page_numbering` | Page numbering | `numbering` |
+| `document_structure` | Document structure | `structure` |
+
+The field cannot be omitted, empty or `null`. Other values, including internal
+check names and regulation article identifiers, are not valid categories.
+When `violation_id` belongs to the catalog, its prefix must match the category
+using the mapping above. A specific code is optional; the category is not.
+
+A reader validating this contract must flag an unknown or missing category
+instead of silently excluding the finding from evaluation. Categories must not
+be inferred from message wording. An unclassifiable processing failure does not
+justify inventing an additional `rule` value.
+
+#### Evidence
 
 Each evidence entry contains:
 
@@ -108,8 +132,10 @@ document's numbering, not the number prescribed by a rule; Roman numerals and
 prefixes are preserved. Reports produced before `logical_page` was added may omit
 that field; readers should treat an absent value as `null`.
 
-`rule` does not identify an error type or require membership in a catalog.
-A finding is not rejected because its identifier is absent from `errors.yaml`.
+`rule` identifies a category, not a specific error type. Its allowed values are
+fixed above; `errors.yaml` defines the separate, more specific noncompliance codes.
+A finding is not rejected solely because its code is absent from `errors.yaml`,
+provided it has a valid category.
 Findings may be grouped by (`rule`, `violation_id`), retaining every observation
 as an evidence entry. Different noncompliance codes must remain separate.
 Multiple findings for the same rule and code are allowed. Messages are not stable
