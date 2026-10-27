@@ -6,10 +6,15 @@
 # Salidas de evaluación
 sep/out/
 sep/out_v2/
+sep/out_v3/
+sep/out_*/
+sep/out-*/
 
 # Corpus y PDFs de prueba
 sep/corpus/
+sep/corpus-*/
 sep/docs/
+sep/evaluation-*/
 
 # Salidas y caché generadas del generador
 generar_docs/output/

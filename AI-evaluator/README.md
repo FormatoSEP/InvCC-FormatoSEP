@@ -9,7 +9,8 @@ Módulo de investigación para la verificación de cumplimiento de formato y est
 ```text
 AI-evaluator/
 ├── prompts/                  # Definición del sistema y normativas UCR
-│   ├── prompt_v2.0.md        # ⭐ Prompt ACTIVO del evaluador (rol, catálogo y tolerancias)
+│   ├── prompt_v3.0.md        # ⭐ Prompt ACTIVO del evaluador v3 (Contrato v1.2, reglas enum)
+│   ├── prompt_v2.0.md        # Prompt v2 histórico
 │   ├── SEP-RULES.md          # 📖 Guía de especificación normativa de referencia
 │   └── archive/              # 📦 Versiones y borradores históricos archivados
 │
@@ -23,12 +24,15 @@ AI-evaluator/
 │   └── ground_truth.csv      # Registro acumulativo de verdad fundamental
 │
 └── sep/                      # Motor de evaluación y auditoría con IA
-    ├── evaluar_v2.py         # ⭐ Evaluador activo con Prompt Caching y métricas de costo
-    ├── evaluar_tesis.py      # Evaluador estándar alternativo
+    ├── evaluar_v3.py         # 🚀 Evaluador activo v3 (Paralelismo multihilo automático y candados)
+    ├── evaluar_v2.py         # Evaluador v2 (Prompt Caching secuencial)
+    ├── evaluar_tesis.py      # Evaluador estándar v1
     ├── .env                  # Credenciales de API y variables de entorno
+    ├── .env.example          # Plantilla pública de variables de entorno
     ├── corpus/               # Carpeta con PDFs de prueba o tesis generadas
-    ├── out/                  # Resultados consolidados (YAML, JSON e individuales)
-    └── out_v2/               # Salidas y métricas avanzadas (metricas.json)
+    ├── out/                  # Resultados consolidados v1
+    ├── out_v2/               # Salidas y métricas v2
+    └── out_v3/               # Salidas y métricas v3 (Multihilo)
 ```
 
 ---
@@ -38,12 +42,12 @@ AI-evaluator/
 ```mermaid
 flowchart LR
     A[generar_docs.py] -->|Genera tesis sintética| B[(PDFs + Ground Truth)]
-    B --> C[sep/evaluar_v2.py]
-    D[prompts/prompt_v2.0.md] --> C
+    B --> C[sep/evaluar_v3.py]
+    D[prompts/prompt_v3.0.md] --> C
     C -->|Tool Calling local| E[PyMuPDF / Python]
     E -->|Mediciones métricas| C
-    C --> F[out_v2/output.yaml]
-    C --> G[out_v2/metricas.json]
+    C --> F[out_v3/output.yaml]
+    C --> G[out_v3/metricas.json]
 ```
 
 1. **Generación (`generar_docs`):** Crea documentos PDF realistas inyectando combinaciones controladas de fallas normativas y registrando la verdad fundamental en `ground_truth.csv`.
@@ -123,47 +127,71 @@ Navega a la carpeta de evaluación:
 cd AI-evaluator/sep
 ```
 
-#### 1. Evaluar una carpeta completa de PDFs (Procesamiento por lote):
+#### 1. Evaluación Paralela Multihilo (Recomendada, rápida):
+Detecta automáticamente los núcleos/hilos lógicos de tu CPU (ej. 16 hilos) y consume la cola de forma segura:
 ```powershell
-python evaluar_v2.py corpus/
+python evaluar_v3.py corpus/
 ```
-*Salida en consola limpia en tiempo real:*
+*Salida en consola en tiempo real:*
 ```text
-[1/9] Evaluando thesis_0010.pdf ... [FAIL] (28.4s, $0.1820)
-[2/9] Evaluando thesis_0011.pdf ... [FAIL] (25.1s, $0.1650)
-[3/9] Evaluando thesis_0012.pdf ... [PASS] (22.8s, $0.1410)
+[Sistema] Hilos de CPU detectados: 16
+[Modo] Paralelo (9 hilos activos de 16 detectados en CPU)
+[Salida] Carpeta de resultados: out_v3
 
-Proceso completado en 1m 16s. Costo estimado: $0.4880 USD
-Resultados: out_v2/output.yaml y out_v2/output.json
-Métricas de análisis: out_v2/metricas.json
+[1/9] [Hilo-1] Evaluando thesis_0010.pdf ... [FAIL] (28.4s, $0.1820)
+[2/9] [Hilo-3] Evaluando thesis_0012.pdf ... [PASS] (22.8s, $0.1410)
+[3/9] [Hilo-2] Evaluando thesis_0011.pdf ... [FAIL] (25.1s, $0.1650)
+
+Proceso completado en 32.4s. Costo estimado: $0.4880 USD
+Resultados consolidados: out_v3/output.yaml y out_v3/output.json
+Métricas de análisis:    out_v3/metricas.json
 ```
 
-#### 2. Evaluar un archivo PDF individual:
+#### 2. Definir número de hilos manual (`-w` o `--workers`):
+Si deseas limitar la concurrencia a un número exacto de hilos (ej. 4 trabajadores):
 ```powershell
-python evaluar_v2.py corpus/thesis_0010.pdf
+python evaluar_v3.py corpus/ -w 4
 ```
 
-#### 3. Modo detallado / Verbose (`-v`):
-Permite observar en consola el código Python que Claude genera y ejecuta en tiempo real para medir los márgenes:
+#### 3. Modo Secuencial (`--secuencial`):
+Para depuración paso a paso (1 solo hilo):
 ```powershell
-python evaluar_v2.py corpus/thesis_0010.pdf -v
+python evaluar_v3.py corpus/ --secuencial
 ```
 
-#### 4. Cambiar la ruta de salida personalizada:
+#### 4. Cambiar carpeta de salida personalizada (`-o`):
+Si la carpeta no existe, se crea automáticamente:
 ```powershell
-python evaluar_v2.py corpus/ -o out_mi_experimento/
+python evaluar_v3.py corpus/ -o mis_resultados_lote1/
+```
+
+#### 5. Evaluar un PDF individual:
+```powershell
+python evaluar_v3.py corpus/thesis_0010.pdf
+```
+
+#### 6. Modo detallado / Verbose (`-v`):
+Muestra el código de inspección Python ejecutado por los hilos:
+```powershell
+python evaluar_v3.py corpus/ -v
+```
+
+#### 7. Reanudar o reintentar solo archivos con error (`--reintentar-fallidos` o `--reanudar`):
+Conserva automáticamente todos los documentos evaluados con éxito en `output.yaml` y reintenta únicamente los archivos pendientes o que sufrieron microcortes de red, reemplazando las entradas y recalculando métricas de forma 100% desatendida:
+```powershell
+python evaluar_v3.py corpus-real/ -o out-corpus-real/ --reintentar-fallidos -w 4
 ```
 
 ---
 
 ## 📊 Archivos de Salida Generados
 
-Al ejecutar la evaluación, se generan automáticamente en `sep/out_v2/`:
+Al ejecutar la evaluación, se generan automáticamente en `sep/out_v3/` (o la carpeta especificada con `-o`):
 
 1. **`output.yaml` / `output.json` (Consolidado oficial):**
-   Cumple estrictamente con el **Verifier Output Contract**:
+   Cumple estrictamente con el **Verifier Output Contract (v1.2)**:
    ```yaml
-   schema_version: '1.0'
+   schema_version: '1.2'
    summary:
      total: 9
      passed: 1
@@ -173,12 +201,13 @@ Al ejecutar la evaluación, se generan automáticamente en `sep/out_v2/`:
      - file: thesis_0010.pdf
        decision: FAIL
        violations:
-         - rule: SEP-18-01
+         - rule: page_numbering
            violation_id: numbering.preliminary.wrong_position
            violation_numeric_id: 14
            message: "Los números de página están en la esquina superior derecha..."
            evidence:
              - page: 2
+               logical_page: "ii"
                description: "Folio en y=2.22cm del borde superior..."
    ```
 
