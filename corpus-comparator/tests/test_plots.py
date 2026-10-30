@@ -13,6 +13,41 @@ from metrics import evaluate
 class PlotTests(unittest.TestCase):
     """Check all export formats, undefined scores and released figure resources."""
 
+    def test_corpora_chart_preserves_model_order_and_undefined_f1(self):
+        """Both panels use the same model order, scale and explicit missing values."""
+        from compare_corpora import category_figure
+        from plots import plt
+        code = "margin.inner.too_small"
+        first = evaluate(truth(expected_error(code)), {
+            "Rule-based": report(document(violations=[finding(code)])),
+            "Learning-based": report(document())}, [code], {code: 1})
+        second = evaluate(truth(), {
+            "Learning-based": report(document()), "Rule-based": report(document())}, [code], {code: 1})
+        figure = category_figure({"Synthetic": first, "Real": second}, note="Partial ground truth")
+        try:
+            self.assertEqual(len(figure.axes), 2)
+            self.assertEqual(list(figure.axes[0].containers[0].datavalues), [100])
+            self.assertEqual(list(figure.axes[0].containers[1].datavalues), [0])
+            self.assertEqual([text.get_text() for text in figure.axes[1].texts], ["N/A", "N/A"])
+            self.assertEqual(figure.axes[0].get_ylim(), figure.axes[1].get_ylim())
+            self.assertEqual(figure.axes[0].containers[0][0].get_facecolor(),
+                             figure.axes[1].containers[0][0].get_facecolor())
+            self.assertIn("Partial ground truth", figure._suptitle.get_text())
+        finally:
+            plt.close(figure)
+
+    def test_corpora_chart_rejects_different_evaluation_scopes(self):
+        """A chart must not silently compare different code sets or verifiers."""
+        from compare_corpora import category_figure
+        code = "margin.inner.too_small"
+        result = evaluate(truth(), {"first": report(document())}, [code], {code: 1})
+        other = {**result, "evaluated_codes": ["page_size.not_letter"]}
+        with self.assertRaisesRegex(ValueError, "same evaluated error codes"):
+            category_figure({"one": result, "two": other})
+        other = {**result, "models": {"second": result["models"]["first"]}}
+        with self.assertRaisesRegex(ValueError, "same verifiers"):
+            category_figure({"one": result, "two": other})
+
     def test_every_figure_has_png_svg_and_pdf_exports(self):
         """Vector and raster outputs share stable filenames and contain the proper formats."""
         from plots import export_figures, plt

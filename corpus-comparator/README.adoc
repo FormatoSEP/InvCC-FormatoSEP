@@ -51,6 +51,13 @@ Inputs and generated outputs are ignored by Git. Undefined metrics remain null;
 abstentions and uncoded findings are preserved separately. The configured corpus
 is a development set, not an independent final evaluation.
 
+To compare corpora using their analysis configurations:
+
+[source,shell]
+----
+python compare_corpora.py --corpus synthetic synthetic.yaml --corpus real real.yaml --output analysis-output/combined
+----
+
 == Tests
 
 From this directory, using the same environment:
