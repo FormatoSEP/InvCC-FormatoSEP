@@ -90,8 +90,21 @@ def code_f1_figure(models, codes):
     return fig
 
 
+def category_recall_figure(evaluation, category_labels=None):
+    """Plot recall of exact error codes within each category, including abstained positives."""
+    categories = sorted({code.split(".")[0] for code in evaluation["evaluated_codes"]})
+    labels = category_labels or {}
+    fig, ax = plt.subplots(figsize=(11, 4), layout="constrained")
+    grouped_bars(ax, [labels.get(category, category) for category in categories], {
+        name: [next(row["recall"] for row in model["by_category"] if row["category"] == category)
+               for category in categories] for name, model in evaluation["models"].items()})
+    ax.set_title("Recall por categoría")
+    add_legend(fig, ax)
+    return fig
+
+
 def make_figures(evaluation, category_labels=None):
-    """Summarize overall detection, category F1 and false alarms versus misses."""
+    """Summarize detection, category F1 and recall, and false alarms versus misses."""
     models = evaluation["models"]
     labels = category_labels or {}
     categories = sorted({code.split(".")[0] for code in evaluation["evaluated_codes"]})
@@ -120,6 +133,7 @@ def make_figures(evaluation, category_labels=None):
     ax.set_title("F1 por categoría")
     add_legend(fig, ax)
     figures["category_metrics"] = fig
+    figures["category_recall"] = category_recall_figure(evaluation, category_labels)
     figures["f1_by_code"] = code_f1_figure(models, evaluation["evaluated_codes"])
 
     fig, axes = plt.subplots(1, len(models), figsize=(7 * len(models), 4.5), squeeze=False,

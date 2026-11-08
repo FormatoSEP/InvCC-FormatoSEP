@@ -57,7 +57,7 @@ class PlotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             files = export_figures(result, temporary)
             stems = {path.stem for path in files}
-            self.assertEqual(stems, {"overall_metrics", "confusion_global", "category_metrics", "f1_by_code", "errors_by_category"})
+            self.assertEqual(stems, {"overall_metrics", "confusion_global", "category_metrics", "category_recall", "f1_by_code", "errors_by_category"})
             for stem in stems:
                 paths = {extension: Path(temporary) / f"{stem}.{extension}" for extension in ("png", "svg", "pdf")}
                 self.assertTrue(paths["png"].read_bytes().startswith(b"\x89PNG"))
@@ -74,12 +74,13 @@ class PlotTests(unittest.TestCase):
         figures = make_figures(result)
         try:
             self.assertTrue(any(text.get_text() == "N/A" for axis in figures["overall_metrics"].axes for text in axis.texts))
+            self.assertEqual([text.get_text() for text in figures["category_recall"].axes[0].texts], ["N/A"])
         finally:
             for figure in figures.values():
                 plt.close(figure)
 
-    def test_summary_has_one_average_and_only_category_f1(self):
-        """The presentation contains no macro comparison or repeated metric panels."""
+    def test_summary_has_one_average_and_separate_category_charts(self):
+        """Category recall and F1 use separate charts without a macro comparison."""
         from plots import make_figures, plt
         code = "margin.inner.too_small"
         result = evaluate(truth(expected_error(code)), {"test": report(document())}, [code], {code: 1})
@@ -90,6 +91,7 @@ class PlotTests(unittest.TestCase):
             axis = figures["overall_metrics"].axes[0]
             self.assertEqual([tick.get_text() for tick in axis.get_xticklabels()], ["Precisión", "Recall", "F1"])
             self.assertEqual(figures["category_metrics"].axes[0].get_title(), "F1 por categoría")
+            self.assertEqual(figures["category_recall"].axes[0].get_title(), "Recall por categoría")
         finally:
             for figure in figures.values():
                 plt.close(figure)
@@ -104,6 +106,7 @@ class PlotTests(unittest.TestCase):
         try:
             axis = figures["errors_by_category"].axes[0]
             self.assertEqual(list(axis.containers[1].datavalues), [1])
+            self.assertEqual(list(figures["category_recall"].axes[0].containers[0].datavalues), [0])
         finally:
             for figure in figures.values():
                 plt.close(figure)
