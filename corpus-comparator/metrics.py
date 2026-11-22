@@ -143,9 +143,11 @@ def localization(expected, documents, codes):
             "unlocated_cases": sum(row["unlocated"] for row in records)}
 
 
-def evaluate_model(expected, documents, codes, uncertainty_categories):
+def evaluate_model(expected, documents, codes, uncertainty_categories, neutral_cases=None):
     """Build one auditable row per document/code and preserve uncoded/out-of-scope findings."""
     rows, uncoded, uncertainties, out_of_scope = [], [], [], []
+    neutral_cases = neutral_cases or {}
+    neutral = []
     categories = {code.split(".")[0] for code in codes}
     for name, errors in expected.items():
         document = documents[name]
@@ -171,6 +173,10 @@ def evaluate_model(expected, documents, codes, uncertainty_categories):
         for code in codes:
             positive = code in errors
             prediction = "positive" if code in detected else "abstain" if code in abstained else "negative"
+            if (name, code) in neutral_cases:
+                neutral.append({"document_id": name, "code": code, "prediction": prediction,
+                                "reason": neutral_cases[name, code]})
+                continue
             outcome = ("TP" if positive else "FP") if prediction == "positive" else (
                 ("AP" if positive else "AN") if prediction == "abstain" else ("FN" if positive else "TN"))
             rows.append({"document_id": name, "code": code, "category": code.split(".")[0],
@@ -183,7 +189,7 @@ def evaluate_model(expected, documents, codes, uncertainty_categories):
         values = [row[metric] for row in per_code if row[metric] is not None]
         macro[metric] = statistics.mean(values) if values else None
         macro[metric + "_defined_codes"] = len(values)
-    return {"micro": scores(rows), "macro": macro, "units": rows, "by_code": per_code,
+    result = {"micro": scores(rows), "macro": macro, "units": rows, "by_code": per_code,
             "by_category": [{"category": category, **scores([row for row in rows if row["category"] == category])}
                             for category in sorted(categories)],
             "by_complexity": [{"complexity": kind, **scores([row for row in rows if row["complexity"] == kind])}
@@ -192,11 +198,16 @@ def evaluate_model(expected, documents, codes, uncertainty_categories):
             "uncertainties": uncertainties, "uncoded_violations": uncoded,
             "out_of_scope_violations": out_of_scope,
             "documents_with_uncertainties": sum(bool(document["uncertainties"]) for document in documents.values()),
-            "exact_coded_documents": sum(all(row["outcome"] in {"TP", "TN"}
-                                             for row in rows if row["document_id"] == name) for name in expected)}
+            "exact_coded_documents": sum(any(row["document_id"] == name for row in rows)
+                                         and all(row["outcome"] in {"TP", "TN"}
+                                                 for row in rows if row["document_id"] == name)
+                                         for name in expected)}
+    if neutral_cases:
+        result["neutral_cases"] = neutral
+    return result
 
 
-def evaluate(truth, reports, codes, catalog, uncertainty_categories=None):
+def evaluate(truth, reports, codes, catalog, uncertainty_categories=None, *, neutral_cases=None):
     """Compare the same explicit code universe and document inventory for every model."""
     if not codes or len(codes) != len(set(codes)) or any(code not in catalog for code in codes):
         raise ValueError("Evaluated codes must be nonempty, unique and present in the catalog")
@@ -209,6 +220,23 @@ def evaluate(truth, reports, codes, catalog, uncertainty_categories=None):
     unknown = {code for errors in expected.values() for code in errors} - set(catalog)
     if unknown:
         raise ValueError(f"Unknown ground-truth codes: {sorted(unknown)}")
+    neutral = {}
+    if neutral_cases is not None and not isinstance(neutral_cases, list):
+        raise ValueError("Neutral cases must be a list")
+    for case in neutral_cases or []:
+        if not isinstance(case, dict):
+            raise ValueError("Each neutral case requires document_id, code and reason")
+        name, code, reason = (case.get(key) for key in ("document_id", "code", "reason"))
+        if (not isinstance(name, str) or name not in expected
+                or not isinstance(code, str) or code not in codes):
+            raise ValueError("Neutral cases must identify an evaluated document and code")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Neutral cases require a reason")
+        if (name, code) in neutral:
+            raise ValueError("Duplicate neutral case")
+        if code in expected[name]:
+            raise ValueError("A recorded reference violation cannot be made neutral")
+        neutral[name, code] = reason
     optional_page_findings = {
         (name, code) for name, errors in expected.items() for code, error in errors.items()
         if error["scope"] == "document" and code.split(".")[0] in {"margin", "page_size", "line_spacing"}
@@ -219,7 +247,7 @@ def evaluate(truth, reports, codes, catalog, uncertainty_categories=None):
         if documents.keys() != expected.keys():
             raise ValueError(f"Document inventory differs for {name}; missing={sorted(expected.keys() - documents.keys())}, "
                              f"unexpected={sorted(documents.keys() - expected.keys())}")
-        models[name] = evaluate_model(expected, documents, codes, uncertainty_categories or {})
+        models[name] = evaluate_model(expected, documents, codes, uncertainty_categories or {}, neutral)
     paired = []
     for first, second in combinations(models, 2):
         for category in ["all", *sorted({code.split('.')[0] for code in codes})]:

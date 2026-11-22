@@ -26,7 +26,7 @@ def run_analysis(config_path="analysis.yaml", *, charts=True):
     reports = {name: yaml.safe_load(paths[f"report:{name}"].read_text(encoding="utf-8")) for name in config["reports"]}
     truth = yaml.safe_load(paths["ground_truth"].read_text(encoding="utf-8"))
     result = evaluate(truth, reports, config["evaluated_codes"], load_error_ids(paths["error_catalog"]),
-                      config.get("uncertainty_categories", {}))
+                      config.get("uncertainty_categories", {}), neutral_cases=config.get("neutral_cases"))
     result["dataset_role"] = config["dataset_role"]
     result["ruleset"] = config["ruleset"]
     output = (base / config["output"]).resolve()
@@ -56,6 +56,9 @@ def run_analysis(config_path="analysis.yaml", *, charts=True):
                           "Uncoded violations are preserved, not assigned a code or counted as coded false positives.",
                           "Page metrics cover annotated page-scoped cases only; code false positives are evaluated separately.",
                           "A configuration label does not prove that both producers used the same PDFs and instructions."]}
+    if config.get("neutral_cases"):
+        manifest["neutral_cases"] = config["neutral_cases"]
+        manifest["notes"].append("Neutral document/code cases are excluded identically for every verifier; neither detections nor absences count as correct or incorrect.")
     if config.get("rules_file"):
         path = (base / config["rules_file"]).resolve()
         manifest["inputs"]["rules_file"] = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}

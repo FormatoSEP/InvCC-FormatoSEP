@@ -11,6 +11,57 @@ B = "numbering.main.wrong_position"
 CATALOG = {A: 1, B: 2}
 
 
+class NeutralCaseTests(unittest.TestCase):
+    """Accept either prediction on explicitly neutral document/code cases."""
+
+    def test_neutral_detection_and_absence_are_neither_right_nor_wrong(self):
+        """Exclude the same units for every model while retaining genuine misses."""
+        neutral = [{"document_id": "thesis_0001", "code": A, "reason": "Ambiguous applicability"}]
+        result = evaluate(truth(expected_error(B)), {
+            "reported": report(document(violations=[finding(A), finding(B)])),
+            "not_reported": report(document()),
+        }, [A, B], CATALOG, neutral_cases=neutral)
+        first, second = result["models"].values()
+        self.assertEqual(first["micro"]["tp"], 1)
+        self.assertEqual(first["micro"]["fp"], 0)
+        self.assertEqual(second["micro"]["fn"], 1)
+        for model in (first, second):
+            self.assertEqual(model["micro"]["units"], 1)
+            self.assertEqual(model["micro"]["tn"], 0)
+            self.assertEqual(model["by_code"][0]["units"], 0)
+            self.assertIsNone(model["by_code"][0]["f1"])
+            self.assertEqual(len(model["neutral_cases"]), 1)
+        self.assertEqual(first["neutral_cases"][0]["prediction"], "positive")
+        self.assertEqual(second["neutral_cases"][0]["prediction"], "negative")
+        self.assertEqual(result["paired"][0]["only_first"], 1)
+        self.assertEqual(result["paired"][0]["both_correct"], 0)
+
+    def test_neutral_abstention_is_not_counted_as_coverage_or_success(self):
+        """A document with no scored units is not classified as perfectly checked."""
+        result = evaluate(truth(), {"test": report(document(uncertainties=[finding(A)]))},
+                          [A], CATALOG, neutral_cases=[{
+                              "document_id": "thesis_0001", "code": A, "reason": "Ambiguous"}])
+        model = result["models"]["test"]
+        self.assertEqual(model["micro"]["units"], 0)
+        self.assertIsNone(model["micro"]["coverage"])
+        self.assertEqual(model["exact_coded_documents"], 0)
+        self.assertEqual(model["neutral_cases"][0]["prediction"], "abstain")
+
+    def test_reference_violations_cannot_be_silently_ignored(self):
+        """Keep required-list omissions evaluable when the reference records them."""
+        with self.assertRaisesRegex(ValueError, "reference violation"):
+            evaluate(truth(expected_error(A)), {"test": report(document())}, [A], CATALOG,
+                     neutral_cases=[{"document_id": "thesis_0001", "code": A, "reason": "Ambiguous"}])
+
+    def test_neutral_cases_reject_unknown_duplicate_or_unexplained_units(self):
+        """Require explicit, unique and auditable case identities."""
+        good = {"document_id": "thesis_0001", "code": A, "reason": "Ambiguous"}
+        for bad in ({}, [None], [{**good, "document_id": "unknown"}],
+                    [{**good, "code": "unknown"}], [{**good, "reason": ""}], [good, good]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                evaluate(truth(), {"test": report(document())}, [A], CATALOG, neutral_cases=bad)
+
+
 def evaluation(errors=(), violations=(), uncertainties=(), codes=(A, B), mappings=None):
     """Build one tiny experiment without either verifier or the corpus generator."""
     return evaluate(truth(*errors), {"test": report(document(violations=list(violations),

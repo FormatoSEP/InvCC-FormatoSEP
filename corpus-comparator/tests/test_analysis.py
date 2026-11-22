@@ -47,6 +47,16 @@ class AnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "separate"):
             self.run_config()
 
+    def test_neutral_cases_are_applied_and_recorded_in_manifest(self):
+        """Pass the common neutral policy from YAML through scoring and provenance."""
+        (self.directory / "truth.yaml").write_text(yaml.safe_dump(truth()))
+        self.config["neutral_cases"] = [{"document_id": "thesis_0001",
+                                         "code": "margin.inner.too_small", "reason": "Ambiguous"}]
+        result, manifest, _ = self.run_config()
+        self.assertEqual(result["models"]["test"]["micro"]["fp"], 0)
+        self.assertEqual(result["models"]["test"]["micro"]["units"], 0)
+        self.assertEqual(manifest["neutral_cases"], self.config["neutral_cases"])
+
     def test_repeated_metrics_are_identical_and_sources_unchanged(self):
         source = (self.directory / "report.yaml").read_bytes()
         first, _, _ = self.run_config()
